@@ -1,28 +1,40 @@
-name: ドキュメント修正・追加
-description: ドキュメント（README, Wiki, コメントなど）の追加・修正用テンプレート
-title: "[Docs]: "
+name: "📝 Documentation"
+description: 設計書・README・技術資料・運用手順の追加・修正用テンプレート
+title: "📝 [Docs]: "
 labels: ["documentation"]
+type: Task
 body:
   - type: textarea
     id: overview
     attributes:
       label: 概要
-      description: 修正または追加したいドキュメントの概要を記載してください。
+      description: 追加または修正したいドキュメントの概要と目的を記載してください。
+    validations:
+      required: true
+
+  - type: textarea
+    id: target_docs
+    attributes:
+      label: 対象ファイル・ドキュメント
+      description: 更新対象のパスやドキュメント名を記載してください（例：`README.md`, `CLAUDE.md`, `docs/requirements/`, `docs/research/`, `evals/README.md`）。
     validations:
       required: true
 
   - type: textarea
     id: details
     attributes:
-      label: 詳細
-      description: 具体的にどの部分に何を追加・修正したいかを詳しく記載してください。
+      label: 記載・修正内容の詳細
+      description: 反映したい仕様変更、構成、追記内容などを記載してください。
     validations:
       required: false
 
   - type: textarea
-    id: supplement
+    id: dod
     attributes:
-      label: 補足
-      description: その他、ドキュメントに関する補足情報があれば記載してください。
+      label: 完了条件（DoD）
+      description: ドキュメント更新の完了基準を記載してください。
+      value: |
+        - [ ] 実装・設定の現状と内容が一致している
+        - [ ] 機密情報・個人情報が記載されていない
     validations:
       required: false
