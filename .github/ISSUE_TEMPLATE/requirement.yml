@@ -1,0 +1,59 @@
+name: "📋 Requirement"
+description: 発注要件・上位仕様（マイルストーン・Epic・仕様要件）の管理用テンプレート
+title: "📋 [Requirement]: "
+body:
+  - type: input
+    id: req_id
+    attributes:
+      label: 要件ID / マイルストーン
+      description: 発注要件や仕様書のIDがあれば記載してください（例：M-1, M3, FR-01, NFR-04）。
+      placeholder: "M-x / FR-xx"
+    validations:
+      required: false
+
+  - type: dropdown
+    id: category
+    attributes:
+      label: 要件区分
+      description: 要件の重要度・粒度を選択してください。
+      options:
+        - "requirement:mandatory（必須要件）"
+        - "requirement:optional（推奨・任意要件）"
+        - "Epic（複数タスクを束ねる上位マイルストーン）"
+    validations:
+      required: true
+
+  - type: textarea
+    id: background
+    attributes:
+      label: 背景・目的
+      description: この要件が求められる背景・解決したい課題・上位ゴールを記載してください。
+    validations:
+      required: true
+
+  - type: textarea
+    id: specification
+    attributes:
+      label: 要件・仕様の詳細
+      description: 対象範囲、機能/非機能要件、制約事項、守るべきルールなどを記載してください。
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance_criteria
+    attributes:
+      label: 受け入れ条件 / DoD（完了条件）
+      description: 何をもってこの要件を満たしたと判断するかをチェックリストで記載してください。
+      value: |
+        - [ ] 
+        - [ ] 
+    validations:
+      required: true
+
+  - type: textarea
+    id: references
+    attributes:
+      label: 関連 Issue・資料
+      description: 親 Epic、関連する実装/調査 Issue、仕様書（`docs/requirements/` 等）があれば記載してください。
+    validations:
+      required: false

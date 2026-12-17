@@ -1,0 +1,50 @@
+name: "🧪 Experiment"
+description: AIモデル・プロンプト・判定アルゴリズムの比較実験用テンプレート
+title: "🧪 [Experiment]: "
+type: Task
+body:
+  - type: textarea
+    id: hypothesis
+    attributes:
+      label: 実験の目的・仮説
+      description: 何を検証・比較・改善する実験かを記載してください（例：Bedrock モデル比較、取りこぼし削減、多言語精度検証、プロンプト改善）。
+    validations:
+      required: true
+
+  - type: textarea
+    id: conditions
+    attributes:
+      label: 実験条件・比較対象
+      description: 使用するモデル、判定方式（`decisions` / `luna` / `llm_score` / Bedrock 等）、プロンプト、評価データセット（例：6 言語 258 件）を記載してください。
+    validations:
+      required: true
+
+  - type: textarea
+    id: metrics
+    attributes:
+      label: 評価指標・比較基準
+      description: 計測・比較する指標を記載してください。
+      value: |
+        - 取りこぼし件数 / 再現率（Recall：最優先）
+        - 誤検知件数 / 適合率（Precision）
+        - 条文一致率・言語間一致率・安定性
+        - レイテンシ（中央値 / p95 / 最大）・推定コスト
+    validations:
+      required: true
+
+  - type: textarea
+    id: execution_plan
+    attributes:
+      label: 実験手順・結果の記録先
+      description: "`evals/promptfoo/` の実行条件や、結果サマリ（`docs/research/` 等）の記録方法を記載してください。"
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: security_check
+    attributes:
+      label: 機密情報・データ取り扱い確認
+      description: "要件 M7 に準拠するため確認してください。"
+      options:
+        - label: "評価データセット・投稿本文・API キー等をリポジトリにコミットしない（`evals/promptfoo/datasets/`・`output/` は `.gitignore` 対象）"
+          required: true

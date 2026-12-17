@@ -1,0 +1,49 @@
+name: "🔍 Research"
+description: 技術調査・既存コード分析・環境再現・仕様確認用テンプレート
+title: "🔍 [Research]: "
+type: Task
+body:
+  - type: textarea
+    id: purpose
+    attributes:
+      label: 調査目的・背景
+      description: 何を明らかにするための調査か、調査結果がどの意思決定や実装につながるかを記載してください。
+    validations:
+      required: true
+
+  - type: textarea
+    id: questions
+    attributes:
+      label: 調査項目・確認したい論点
+      description: 明らかにしたい疑問点や調査項目をチェックリストで記載してください。
+      value: |
+        - [ ] 
+        - [ ] 
+    validations:
+      required: true
+
+  - type: textarea
+    id: scope
+    attributes:
+      label: 調査対象
+      description: 対象のモジュール・ドキュメント・AWS サービス・外部 API・データセットなどを記載してください。
+    validations:
+      required: false
+
+  - type: textarea
+    id: deliverables
+    attributes:
+      label: 期待するアウトプット・完了条件
+      description: 調査結果のまとめ先や成果物を記載してください（例：`docs/research/` への調査メモ作成、再現テスト追加、方針案の提示）。
+      value: |
+        - [ ] 調査結果・根拠をドキュメントまたは Issue コメントに記録する
+    validations:
+      required: true
+
+  - type: textarea
+    id: references
+    attributes:
+      label: 関連 Issue・参考資料
+      description: 関連する Epic・要件 Issue（`#...`）や参考文献 URL があれば記載してください。
+    validations:
+      required: false

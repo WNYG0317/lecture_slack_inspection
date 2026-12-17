@@ -1,21 +1,55 @@
-name: バグ報告
-description: バグ報告用のテンプレート
-title: "[Bug]: "
+name: "🐛 Bug Report"
+description: 不具合・エラー・仕様との不整合の報告用テンプレート
+title: "🐛 [Bug]: "
 labels: ["bug"]
+type: Bug
 body:
   - type: textarea
     id: overview
     attributes:
       label: 概要
-      description: バグの概要を記載してください。
+      description: 発生している不具合の内容を簡潔に記載してください。
     validations:
       required: true
 
-  - type: textarea
-    id: process
+  - type: dropdown
+    id: component
     attributes:
-      label: 再現手順
-      description: バグを再現させる手順を記載してください。
+      label: 発生箇所
+      description: 問題が発生しているコンポーネントを選択してください（複数選択可）。
+      multiple: true
+      options:
+        - app_inspect（投稿監視・判定）
+        - app_alert（管理者ボタン・警告通知）
+        - app_oauth（OAuth 認証）
+        - app_remind（定期リマインド・削除検知）
+        - app_batch（過去投稿一括スキャン）
+        - app_admin（許可リスト管理）
+        - common（Notion / SSM / Slack / Observability）
+        - infra（AWS CDK）
+        - evals（promptfoo）
+        - CI/CD（GitHub Actions）
+        - 不明
+    validations:
+      required: true
+
+  - type: dropdown
+    id: severity
+    attributes:
+      label: 影響・重大度
+      description: 運用への影響度を選択してください（任意）。
+      options:
+        - "高：判定漏れ・誤って対応終了・処理停止が黙って起きる"
+        - "中：条件付きで不具合が起きる / 運用で気づける"
+        - "低：軽微な不具合・保守性への影響"
+    validations:
+      required: false
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: 再現手順・発生条件
+      description: バグを再現させる手順や発生条件を記載してください。
       value: |
         1. 
         2. 
@@ -23,24 +57,30 @@ body:
     validations:
       required: true
 
-  - type: dropdown
-    id: browsers
+  - type: textarea
+    id: expected_vs_actual
     attributes:
-      label: ブラウザ
-      description: バグを確認したブラウザを選択してください。
-      multiple: true
-      options:
-        - Chrome
-        - Edge
-        - Firefox
-        - Safari
+      label: 期待される動作と実際の動作
+      description: 本来どう動くべきか、実際にどう動いたかを記載してください。
+      value: |
+        - **期待される動作:** 
+        - **実際の動作:** 
     validations:
       required: true
 
   - type: textarea
+    id: logs
+    attributes:
+      label: ログ・エラー出力・再現テスト
+      description: "CloudWatch Logs や pytest の出力等があれば記載してください（⚠️ 投稿本文・APIキー・トークン等の機密情報は必ずマスクしてください）。"
+      render: text
+    validations:
+      required: false
+
+  - type: textarea
     id: supplement
     attributes:
-      label: 補足
-      description: その他、バグに関する補足情報があれば記載してください。
+      label: 関連 Issue / 課題ID・補足
+      description: "`docs/requirements/issues.md` の課題ID（例：`ISS-xx`）や `tests/repro/`、補足情報があれば記載してください。"
     validations:
       required: false

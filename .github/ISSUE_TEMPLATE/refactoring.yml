@@ -1,0 +1,48 @@
+name: "♻️ Refactoring"
+description: コード品質・設計・保守性・テスト容易性の改善用テンプレート
+title: "♻️ [Refactor]: "
+labels: ["enhancement"]
+type: Task
+body:
+  - type: textarea
+    id: overview
+    attributes:
+      label: 改善の概要
+      description: どのコード・設計をどのように整理・改善するかを記載してください。
+    validations:
+      required: true
+
+  - type: textarea
+    id: background
+    attributes:
+      label: 背景・現状の課題
+      description: なぜ改善が必要か（重複コード、密結合、エラー握りつぶし、テストしづらさ、デッドコード等）を具体的に説明してください。
+    validations:
+      required: true
+
+  - type: textarea
+    id: scope_and_benefit
+    attributes:
+      label: 対象箇所と期待される効果
+      description: 対象のファイル・モジュールと、リファクタリングによって得られる効果（可読性・保守性・拡張性・安全性など）を記載してください。
+    validations:
+      required: true
+
+  - type: textarea
+    id: verification
+    attributes:
+      label: 動作確認・回帰防止（DoD）
+      description: 振る舞いを壊さないための検証方法を記載してください。
+      value: |
+        - [ ] `pytest tests/` がすべてパスしている
+        - [ ] 既存の契約（`contracts/`）および周辺コンポーネントに影響がない
+    validations:
+      required: true
+
+  - type: textarea
+    id: supplement
+    attributes:
+      label: 関連 Issue・補足
+      description: 関連 Issue（`#...`）や補足事項があれば記載してください。
+    validations:
+      required: false
