@@ -11,6 +11,12 @@
 - Priority:
 - Dependencies:
 
+- Parent Issue:
+- Responsible Role:
+- GitHub Assignee / Agent Candidate:
+- Worktree / Branch:
+- Human involvement:
+
 ## Objective
 作業の目的を記載する。
 
