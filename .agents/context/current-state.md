@@ -1,0 +1,60 @@
+# Current Project State
+
+このファイルは時点付きの補助情報です。Issue の状態・担当・完了条件は GitHub Issues / Projects を正本として再確認してください。
+
+## Metadata
+- Last updated: 2026-12-18 12:46 +09:00
+- Updated by: Codex
+- Repository: WNYG0317/lecture_slack_inspection
+- Git reference: docs/30-agent-guidelines / `214ddb7b15c88a0f64adbbaa560b6b843a767f32`（更新時点の HEAD。未追跡ファイルあり）
+
+## Active Epic
+- Epic ID: Not verified
+- Title: Not verified
+- Objective: Not verified
+- Status: Not verified
+
+## Active Issues
+
+| Issue | Title | Agent | Status |
+| --- | --- | --- | --- |
+| Not verified | Not verified | Not verified | Not verified |
+
+## Completed Work
+- フォーク先とフォーク元の関係、および Git 履歴の存在を確認済み（M-1 #8 の完了判定ではない）。
+- M-1 #8 の子 Issue #25–#33、M-3 #20 の子 Issue #10、#12–#18 を作成・関連付けた。現在の Issue 状態は GitHub で再確認する。
+
+## Current Baseline
+- Git commit: Not verified
+- Model ID: Not verified
+- Prompt version: Not verified
+- Dataset version: Not verified
+- Evaluation configuration: Not verified
+- Evaluation results: Not verified
+
+## Recent Decisions
+- 6つの役割と運用上の権限は `.agents/roles/` を参照する。
+- Epic と要件 ID の対応は設計案であり、正式な課題要件との照合が必要。
+
+## Blockers
+- Not verified
+
+## Known Risks
+- OpenCode 2 と Pi は直近の起動確認で Gemini の利用枠超過により応答できなかった。現在の状態は再確認が必要。
+- このファイルの内容は更新時点の情報であり、本番環境の状態を示すものではない。
+
+## Next Actions
+1. 対象 Issue の最新状態・依存関係・完了条件を確認する。
+2. 各タスクの担当と必要な検証を整理する。
+3. 評価条件とベースラインを確認し、未確認事項を追跡する。
+
+## Pending Human Approval
+- Not verified
+
+## References
+- GitHub Project: Not verified
+- Related Issues: #8、#9、#20
+- Related Pull Requests: Not verified
+
+## 更新ルール
+Orchestrator が作業開始・完了・引き継ぎ時に更新し、確認日時と根拠を残す。未確認の進捗や評価数値は推測で埋めない。
