@@ -3,10 +3,10 @@
 このファイルは時点付きの補助情報です。Issue の状態・担当・完了条件は GitHub Issues / Projects を正本として再確認してください。
 
 ## Metadata
-- Last updated: 2026-12-18 21:30 +09:00
+- Last updated: 2026-12-18 21:46 +09:00
 - Updated by: Codex
 - Repository: WNYG0317/lecture_slack_inspection
-- Git reference: docs/31-multi-agent-setup / `48efe11a582ff80365bd6abbb413dc4b3b10104b`（作業開始時の HEAD。作業中の変更は別途確認）
+- Git reference: docs/31-multi-agent-setup / `f312d05e2aac2a4594130fc460eeb866f709d5f2`（作業開始時の HEAD。作業中の変更は別途確認）
 
 ## Active Epic
 - Epic ID: Not verified
@@ -20,6 +20,7 @@
 | --- | --- | --- | --- |
 | #31 | Configure multi-agent development environment | Codex / OpenCode | In progress |
 | #35 | Verify Orca agent prerequisites and smoke tests | Codex / OpenCode | Completed（結果は Issue を参照） |
+| #37–#43 | M-1.7.1–M-1.7.7 | 役割一覧と各 Issue を参照 | Open（進捗は各 Issue を確認） |
 
 ## Completed Work
 - フォーク先とフォーク元の関係、および Git 履歴の存在を確認済み（M-1 #8 の完了判定ではない）。
@@ -54,7 +55,7 @@
 
 ## References
 - GitHub Project: Not verified
-- Related Issues: #8、#9、#20、#31、#35
+- Related Issues: #8、#9、#20、#31、#35、#37–#43
 - Related Pull Requests: Not verified
 
 ## 更新ルール

@@ -2,7 +2,7 @@
 
 ## ブランチ戦略
 - 作業前に `git status`、現在のブランチ、作業場所、関連 Issue を確認する。
-- 原則として **1 Issue = 1 Branch = 1 Pull Request** とし、`main` への直接変更を避ける。
+- **1 Issue = 1 Branch = 1 Pull Request** を原則とし、Orchestrator（Codex）がタスクごとに専用ブランチを用意してから委任する。読み取り専用タスクも専用ブランチを用意するが、変更がない場合に空の PR は作らず結果を Issue で追跡する。`main` への直接変更を避ける。
 - ブランチ名は `<type>/<issue-number>-<short-description>` とする。例: `feat/14-bedrock-integration`、`docs/30-agent-guidelines`。
 - 他者の未コミット変更・未追跡ファイルを保持し、無断で上書き・削除しない。
 - 関連しない変更を混ぜず、ユーザーの指示と実行環境の権限に従ってコミット・プッシュ・PR を行う。
