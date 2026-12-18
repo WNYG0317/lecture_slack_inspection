@@ -3,10 +3,10 @@
 このファイルは時点付きの補助情報です。Issue の状態・担当・完了条件は GitHub Issues / Projects を正本として再確認してください。
 
 ## Metadata
-- Last updated: 2026-12-18 12:46 +09:00
+- Last updated: 2026-12-18 21:30 +09:00
 - Updated by: Codex
 - Repository: WNYG0317/lecture_slack_inspection
-- Git reference: docs/30-agent-guidelines / `214ddb7b15c88a0f64adbbaa560b6b843a767f32`（更新時点の HEAD。未追跡ファイルあり）
+- Git reference: docs/31-multi-agent-setup / `48efe11a582ff80365bd6abbb413dc4b3b10104b`（作業開始時の HEAD。作業中の変更は別途確認）
 
 ## Active Epic
 - Epic ID: Not verified
@@ -18,7 +18,8 @@
 
 | Issue | Title | Agent | Status |
 | --- | --- | --- | --- |
-| Not verified | Not verified | Not verified | Not verified |
+| #31 | Configure multi-agent development environment | Codex / OpenCode | In progress |
+| #35 | Verify Orca agent prerequisites and smoke tests | Codex / OpenCode | Completed（結果は Issue を参照） |
 
 ## Completed Work
 - フォーク先とフォーク元の関係、および Git 履歴の存在を確認済み（M-1 #8 の完了判定ではない）。
@@ -40,7 +41,7 @@
 - Not verified
 
 ## Known Risks
-- OpenCode 2 と Pi は直近の起動確認で Gemini の利用枠超過により応答できなかった。現在の状態は再確認が必要。
+- 2026-12-18 の #35 で Codex と OpenCode の Orca 経由のタスク受信・報告を確認。OpenCode 2 と Pi は以前 Gemini の利用枠超過に遭遇し、#35 では再試行していない。
 - このファイルの内容は更新時点の情報であり、本番環境の状態を示すものではない。
 
 ## Next Actions
@@ -53,7 +54,7 @@
 
 ## References
 - GitHub Project: Not verified
-- Related Issues: #8、#9、#20
+- Related Issues: #8、#9、#20、#31、#35
 - Related Pull Requests: Not verified
 
 ## 更新ルール
