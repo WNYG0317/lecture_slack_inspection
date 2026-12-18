@@ -18,6 +18,9 @@ cdk.out/
 
 # Eval datasets (managed externally via Google Drive, not Git)
 evals/promptfoo/datasets/
+# ローカルの評価データ・発注書（リポジトリに含めない）
+/data/
+/order.pdf
 # 評価の結果（投稿の本文を含む）
 evals/promptfoo/output/
 
