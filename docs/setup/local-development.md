@@ -1,6 +1,6 @@
 > **2026-12-20 更新（Issue #26）:** Python 3.12 / Node 22 を基準の候補とし、test、synth、手動 deploy の CI ランタイムを揃えた。選定と承認待ちは [ADR 0001](../adr/0001-runtime-versions.md) を参照。以下の 2026-12-18 の記録は当時の実測であり、現在の CI 設定や未検証事項を示すものではない。既存の仮想環境は削除・再作成せず、必要なら別名で作成する。
 >
-> 2026-12-20 Windows 再検証: 既存 Python 3.12.16 venv で `python -m pytest tests/ -q` は 170 passed。別の一時ディレクトリに Node 22.24.0 と aws-cdk CLI 2.1151.0 を導入し、infra の Python 3.12 環境と組み合わせた `cdk synth --output <一時ディレクトリ>` は成功。Node 26 の EINVAL は以前の観測であり、原因の確定や Node 22 への変更だけで解消する保証はない。WSL Ubuntu は存在するが Node がなく synth は未実施。CI と deploy は未実行。
+> 2026-12-20 Windows 再検証: 既存 Python 3.12.16 venv で `python -m pytest tests/ -q` は 170 passed。別の一時ディレクトリに Node 22.24.0 と aws-cdk CLI 2.1151.0 を導入し、infra の Python 3.12 環境と組み合わせた `cdk synth --output <一時ディレクトリ>` は成功。Node 26 の EINVAL は以前の観測であり、原因の確定や Node 22 への変更だけで解消する保証はない。WSL Ubuntu は存在するが Node がなく synth は未実施。後続の PR #48 CI では pytest が成功し、cdk-synth は Node セットアップのパス解決で失敗した（run 50565455895）。修正後の CI と deploy は未実行。
 >
 > CDK の操作では Node 22 と infra の Python venv を PATH に入れ、`infra/` で `npx --yes aws-cdk@2 synth` を実行する。CLI の `@2` は浮動するため再現性は限定される。既存環境の上書きは避ける。
 

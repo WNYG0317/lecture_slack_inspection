@@ -11,7 +11,7 @@
 - Lambda の Dockerfile は Python 3.12。Windows の Python 3.12.16 と固定されたルート依存関係で `pytest tests/ -q` は 170 passed。従来の 3.13 でも同件数が通ったが Lambda と揃える。
 - infra は aws-cdk-lib 2.199.0、jsii 1.126.0、cloud-assembly-schema 41.2.0 を固定。以前の jsii 警告は Node 22 をサポート範囲に含め、Node 26 は未テストとした。[AWS の Node サポート方針](https://docs.aws.amazon.com/cdk/v2/guide/node-versions.html) と [前提条件](https://docs.aws.amazon.com/cdk/v2/guide/prerequisites.html) も Node 22 を対象とする。Node 20 の CDK サポート終了日は 2026-10-30。
 - Windows で一時的に導入した Node 22.24.0 と CLI 2.1151.0、infra の Python 3.12.16 環境で synth 成功。CLI は `aws-cdk@2` の浮動指定であり、CLI とライブラリは独立してバージョンが進む。互換性は番号の一致ではなく [cloud assembly schema](https://github.com/aws/aws-cdk-cli/blob/main/COMPATIBILITY.md) に依存し、この組み合わせでの成功は将来の全 CLI 版の保証ではない。
-- 過去の Windows / Node 26 の EINVAL は原因未確定。Node 22 成功はその環境での観測であり原因を証明しない。WSL Ubuntu に Node がないため Linux での比較は未実施。CI 上の成功も未確認。
+- 過去の Windows / Node 26 の EINVAL は原因未確定。Node 22 成功はその環境での観測であり原因を証明しない。WSL Ubuntu に Node がないため Linux での比較は未実施。PR #48 の pytest CI は成功したが、cdk-synth CI は Node のバージョンファイルのパス解決で失敗した（run 50565455895）。パス修正後の CI は未確認。
 
 ## 影響と残課題
 
