@@ -221,7 +221,17 @@ npx aws-cdk@2 deploy --all --require-approval never \
 ```
 > GitHub Actions の `Manual Deploy (CD)`（`.github/workflows/deploy.yml`、`workflow_dispatch`）でも同じことができる。
 > Notion 各 DB ID は GitHub **Secrets**、`OpenAIModel`/`MinSeverityToAlert` は **Variables** に設定済みの想定。
-> AWS 認証は `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` の Secrets を使用。
+> AWS 認証は `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` / `AWS_SESSION_TOKEN` の Secrets を使用。一時認証情報の場合は以下を参照。
+
+#### GitHub Actions の AWS 認証確認
+
+1. 信頼できる AWS SSO の認証情報取得画面で、同じセッションのアクセスキー ID・シークレットアクセスキー・セッショントークンと有効期限を確認する。GitHub リポジトリの **Settings → Secrets and variables → Actions → Secrets** で、それぞれ `AWS_ACCESS_KEY_ID`、`AWS_SECRET_ACCESS_KEY`、`AWS_SESSION_TOKEN` として登録する。既存の値を更新する場合も同じセッションの3点すべてを更新する。値をログ、Issue、チャット、コマンド履歴に貼らない。
+2. 対象アカウントも確認する場合は、信頼できる方法で確認した12桁のアカウント ID を同じ Secrets 画面の `EXPECTED_AWS_ACCOUNT_ID` に登録する。未登録の場合、認証成功と対象アカウントの確認は別であり、後者は未確認と表示される。
+3. GitHub Actions の **AWS Authentication Check** を手動実行する。このワークフローは STS `GetCallerIdentity` のみを呼び、デプロイや bootstrap、リソース書込みを行わない。成功ログの `Expected account verified.` が対象アカウントの一致を示す。不一致または認証失敗は失敗として終了する。ログにアカウント番号や認証情報を出さず、失敗時は期限、3点の組み合わせ、接続を確認する。
+
+手動実行には workflow ファイルがデフォルトブランチに存在する必要がある。Actions の **Run workflow** で選んだブランチの定義が実行されるため、必ずレビュー済みの信頼できるブランチを選び、そのブランチにこの認証専用 workflow が含まれることを確認する。未マージのブランチにあるだけでは初回の手動実行はできない。`Manual Deploy (CD)` は実際にデプロイする別の workflow なので、認証確認には選ばない。
+
+SSO の認証情報は期限切れになり、自動更新されない。期限切れ時は再取得して同じセッションの3点すべてを更新し、再確認する。長期アクセスキーでは `AWS_SESSION_TOKEN` を登録せず、以前の一時認証用トークンが残っている場合は削除する。Secrets の変更やデプロイは権限を持つ担当者が行う。
 
 ### 5. デプロイ出力（CfnOutput）を Slack App に反映
 `deploy` の出力 URL を Slack App 設定に貼る:

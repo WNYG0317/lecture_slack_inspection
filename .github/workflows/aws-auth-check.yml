@@ -1,0 +1,43 @@
+name: AWS Authentication Check
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  authenticate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check AWS authentication and account
+        shell: bash
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
+          EXPECTED_AWS_ACCOUNT_ID: ${{ secrets.EXPECTED_AWS_ACCOUNT_ID }}
+          AWS_DEFAULT_REGION: ap-northeast-1
+          AWS_EC2_METADATA_DISABLED: 'true'
+          AWS_PAGER: ''
+        run: |
+          if [[ -z "$AWS_ACCESS_KEY_ID" || -z "$AWS_SECRET_ACCESS_KEY" ]]; then
+            echo 'AWS authentication failed: access key or secret key is missing.'
+            exit 1
+          fi
+          if ! account=$(aws sts get-caller-identity --query Account --output text --no-cli-pager 2>/dev/null); then
+            echo 'AWS authentication failed; check credentials, session expiry, and connectivity.'
+            exit 1
+          fi
+          if [[ ! "$account" =~ ^[0-9]{12}$ ]]; then
+            echo 'AWS authentication response was invalid; account verification failed.'
+            exit 1
+          fi
+          echo 'AWS authentication succeeded.'
+          if [[ -z "$EXPECTED_AWS_ACCOUNT_ID" ]]; then
+            echo 'Expected account was not configured; account verification was not performed.'
+          elif [[ "$account" == "$EXPECTED_AWS_ACCOUNT_ID" ]]; then
+            echo 'Expected account verified.'
+          else
+            echo 'Expected account verification failed.'
+            exit 1
+          fi
