@@ -233,6 +233,12 @@ npx aws-cdk@2 deploy --all --require-approval never \
 
 SSO の認証情報は期限切れになり、自動更新されない。期限切れ時は再取得して同じセッションの3点すべてを更新し、再確認する。長期アクセスキーでは `AWS_SESSION_TOKEN` を登録せず、以前の一時認証用トークンが残っている場合は削除する。Secrets の変更やデプロイは権限を持つ担当者が行う。
 
+この認証確認は手動実行に加え、毎日 00:00 UTC（09:00 JST）に定期起動する。定期実行はデフォルトブランチの最新の workflow に依存するため、マージ前のブランチだけでは定期起動を確認できない。GitHub Actions の混雑時、特に毎時 00 分は遅延し、混雑が大きい場合は実行がドロップされることもある。公開リポジトリでは 60 日間活動がないと定期 workflow が無効化されるため、fork を含め継続実行を保証できない。詳細は [GitHub の schedule イベントの説明](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)を参照する。
+
+定期起動は SSO 一時認証情報を更新しない。期限切れ後は毎日の失敗が予想され、通知設定によっては継続的な通知負荷が生じる。失敗だけでは期限切れと他の認証エラーを区別できないため、権限を持つ担当者が期限、認証情報の組み合わせ、接続を確認し、必要なら同じセッションの3点を安全に更新してから認証専用 workflow を手動で再実行する。Actions の **AWS Authentication Check** の実行履歴と結果を確認し、対象アカウントの照合が必要なら `Expected account verified.` を確認する。定期実行の通知先は workflow の作成者や cron の変更者、再有効化したユーザーなどに依存し、通知設定も影響するため、担当者は [GitHub の通知の説明](https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs)を確認する。
+
+この変更の実際の定期起動と AWS 認証は未検証であり、承認後にデフォルトブランチへマージした後、次回の定期実行を Actions の履歴で確認する。実行が見当たらない場合は遅延、workflow の有効状態、デフォルトブランチと GitHub の制限を確認する。
+
 ### 5. デプロイ出力（CfnOutput）を Slack App に反映
 `deploy` の出力 URL を Slack App 設定に貼る:
 - `SlackEventsRequestUrl` → Event Subscriptions の Request URL（保存時に URL 検証が走る → Lambda A が `url_verification` を返せば緑の Verified）
