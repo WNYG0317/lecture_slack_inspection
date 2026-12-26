@@ -1,3 +1,5 @@
+import re
+
 import aws_cdk as core
 import aws_cdk.assertions as assertions
 
@@ -50,7 +52,13 @@ def test_optional_history_database_parameter():
     template = _make_template()
     template.has_parameter("NotionAllRecordDbId", {
         "Type": "String", "Default": "", "NoEcho": True,
+        "AllowedPattern": assertions.Match.any_value(),
     })
+    pattern = template.to_json()["Parameters"]["NotionAllRecordDbId"]["AllowedPattern"]
+    for value in ("", "0123456789abcdef0123456789abcdef", "01234567-89ab-cdef-0123-456789abcdef"):
+        assert re.fullmatch(pattern, value)
+    for value in (" ", "invalid", "01234567-89ab-cdef-0123-456789abcdeg"):
+        assert not re.fullmatch(pattern, value)
     template.has_resource_properties("AWS::Lambda::Function", {
         "ImageConfig": {"Command": ["app_inspect.handler.lambda_handler"]},
         "Environment": {"Variables": assertions.Match.object_like({

@@ -1,5 +1,6 @@
 import os
 import re
+import logging
 from dataclasses import dataclass, field
 from common.secret_manager import get_secret, get_parameter_by_name
 
@@ -34,7 +35,10 @@ def _optional_history_db_id() -> str:
         r"(?:[0-9a-fA-F]{32}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})",
         value,
     ):
-        raise RuntimeError("Invalid NOTION_ALL_RECORD_DB_ID: expected a Notion database ID")
+        logging.getLogger(__name__).warning(
+            "Invalid NOTION_ALL_RECORD_DB_ID; optional history setting disabled"
+        )
+        return ""
     return value
 
 def load_config(team_id: str) -> InspectConfig:

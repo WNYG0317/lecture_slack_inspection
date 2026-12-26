@@ -137,7 +137,11 @@ Slack 投稿監視 Bot の AWS 構成記録と、ゼロから再構築（復旧�
 | `SlackInstallationParamPrefix` | `/slack/installation` | ワークスペース別トークンの SSM プレフィックス |
 | 各 `*ParamName` | 上表の既定パス | 各シークレットの SSM パス |
 
-手動 CD は GitHub Actions Secret `NOTION_ALL_RECORD` の値を `NotionAllRecordDbId` に渡し、Lambda A の `NOTION_ALL_RECORD_DB_ID` に設定する。未設定または空白のみなら空として扱い、設定する場合は 32 桁の16進 ID またはハイフン区切り UUID とする。既存の `NOTION_DB_ID` とは別で、ここでは保存処理を有効化しない。CFn の NoEcho はパラメータ表示を隠すが、Lambda 環境変数など値の利用先へのアクセスを制限するものではない。DB の存在、共有設定、接続権限は未検証であり、実データ保存には別途設計・承認が必要。
+手動 CD は GitHub Actions Secret `NOTION_ALL_RECORD` の値を `NotionAllRecordDbId` に渡し、Lambda A の `NOTION_ALL_RECORD_DB_ID` に設定する。未設定または空白のみなら空として扱い、設定する場合は 32 桁の16進 ID またはハイフン区切り UUID とする。CloudFormation は空または上記形式のみ受け付ける。Lambda 側で不正値を検出した場合は値を記録せず警告し、履歴設定を無効にして既存の監視を続ける。既存の `NOTION_DB_ID` とは別で、ここでは保存処理を有効化しない。
+
+**未解決の制約:** 現在の CDK CLI はこの値をプロセス引数で受け取り、同じランナー上で引数を読めるプロセスに露出し得る。GitHub のマスキングや CloudFormation の NoEcho はこれを防がない。NoEcho はパラメータ表示を隠すが、CloudFormation が値を処理することや Lambda 環境変数・AWS API の閲覧権限を制限するものではない。ランナーと AWS の権限を制限し、この経路の承認前に露出リスクを判断すること。
+
+引数露出の解消案は、既存の CDK CLI でシークレットを渡さず合成した Cloud Assembly を使い、AWS CDK Toolkit Library の `deploy` / `StackParameters` にランナーの環境変数からメモリ内で値を渡す方法である。既存パラメータ・スタック選択・アセット公開・更新時の値保持・エラーログを含む互換性の検証とデプロイ経路変更のレビューが必要で、ここでは導入していない。DB の存在、共有設定、接続権限は未検証であり、実データ保存には別途設計・承認が必要。
 
 ### Lambda 環境変数（参考・CDK が自動設定）
 

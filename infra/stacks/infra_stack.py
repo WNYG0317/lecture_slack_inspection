@@ -106,6 +106,8 @@ class InfraStack(Stack):
             type="String",
             default="",
             no_echo=True,
+            allowed_pattern=r"^([0-9a-fA-F]{32}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})?$",
+            constraint_description="Must be empty or a 32-digit or hyphenated database ID.",
             description="Optional Notion database ID for future message history.",
         )
 
