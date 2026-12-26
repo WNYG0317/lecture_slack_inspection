@@ -204,30 +204,33 @@ class ViolationDetector:
                 result = self._judge_by_chat_pipeline(text, articles)
             else:
                 result = self._judge_by_llm(text, articles)
+            confidence = result.get("confidence", 0.0)
+            if isinstance(confidence, bool) or not isinstance(confidence, (int, float)) or not 0 <= confidence <= 1:
+                raise ValueError("invalid confidence")
+
+            aid = self._normalize_article_id(result.get("article_id"))
+            title = self._article_title_by_id.get(aid) if aid else None
+            reason = result.get("reason", "")
+            if aid and title:
+                reason = f"[{aid} {title}] {reason}"
+
+            category = result.get("category")
+            if aid:
+                for a in articles:
+                    if a.get("id") == aid:
+                        category = a.get("category")
+                        break
+
+            return DetectionResult(
+                is_violation=bool(result.get("is_violation", False)),
+                confidence=float(confidence),
+                method=method,
+                article_id=aid,
+                category=category,
+                reason=reason,
+            )
         except Exception as error:
             return DetectionResult(None, 0.0, method, None, None, "", classification_error_type(error))
-
-        aid = self._normalize_article_id(result.get("article_id"))
-        title = self._article_title_by_id.get(aid) if aid else None
-        reason = result.get("reason", "")
-        if aid and title:
-            reason = f"[{aid} {title}] {reason}"
-
-        category = result.get("category")
-        if aid:
-            for a in articles:
-                if a.get("id") == aid:
-                    category = a.get("category")
-                    break
-
-        return DetectionResult(
-            is_violation=bool(result.get("is_violation", False)),
-            confidence=float(result.get("confidence", 0.0)),
-            method=method,
-            article_id=aid,
-            category=category,
-            reason=reason,
-        )
 
     def _normalize_article_id(self, article_id: Optional[str]) -> Optional[str]:
         if not article_id:

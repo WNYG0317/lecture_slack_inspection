@@ -49,6 +49,26 @@ def test_malformed_verdict_is_error(mode, data):
     assert result.error_type == 'invalid_response'
 
 
+@pytest.mark.parametrize('confidence', ['not-a-number', '0.5', None, True, -0.1, 1.1, float('nan')])
+def test_invalid_confidence_is_error_at_detector_boundary(confidence):
+    client = MagicMock()
+    client.chat.completions.create.return_value = response({
+        'violation_score': 70, 'confidence': confidence, 'reason': 'synthetic',
+    })
+    result = ViolationDetector(client, 'test-model', detection_mode='llm_score').detect('synthetic')
+    assert (result.status, result.is_violation, result.error_type) == ('error', None, 'invalid_response')
+
+
+@pytest.mark.parametrize('confidence', [0, 0.5, 1])
+def test_valid_confidence_preserves_verdict(confidence):
+    client = MagicMock()
+    client.chat.completions.create.return_value = response({
+        'violation_score': 70, 'confidence': confidence, 'reason': 'synthetic',
+    })
+    result = ViolationDetector(client, 'test-model', detection_mode='llm_score').detect('synthetic')
+    assert (result.status, result.is_violation, result.confidence) == ('violation', True, confidence)
+
+
 def test_successful_decisions_fallback_remains_valid(mocker):
     mocker.patch('app_inspect.services.violation_detector.requests.post', side_effect=requests.Timeout())
     client = MagicMock()
