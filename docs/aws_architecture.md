@@ -141,7 +141,9 @@ Slack 投稿監視 Bot の AWS 構成記録と、ゼロから再構築（復旧�
 
 **未解決の制約:** 現在の CDK CLI はこの値をプロセス引数で受け取り、同じランナー上で引数を読めるプロセスに露出し得る。GitHub のマスキングや CloudFormation の NoEcho はこれを防がない。NoEcho はパラメータ表示を隠すが、CloudFormation が値を処理することや Lambda 環境変数・AWS API の閲覧権限を制限するものではない。ランナーと AWS の権限を制限し、この経路の承認前に露出リスクを判断すること。
 
-引数露出の解消案は、既存の CDK CLI でシークレットを渡さず合成した Cloud Assembly を使い、AWS CDK Toolkit Library の `deploy` / `StackParameters` にランナーの環境変数からメモリ内で値を渡す方法である。既存パラメータ・スタック選択・アセット公開・更新時の値保持・エラーログを含む互換性の検証とデプロイ経路変更のレビューが必要で、ここでは導入していない。DB の存在、共有設定、接続権限は未検証であり、実データ保存には別途設計・承認が必要。
+引数露出の解消案は、既存の CDK CLI でシークレットを渡さず合成した Cloud Assembly を使い、[AWS CDK Toolkit Library](https://docs.aws.amazon.com/cdk/v2/guide/toolkit-library-configure-ca.html) の `fromAssemblyDirectory` と `deploy` を呼び、`StackParameters.withExisting` にランナーの環境変数からメモリ内で値を渡す方法である。Toolkit Library 1.49.0 の実装ではパラメータは `NotionAllRecordDbId` のような平坦なキーで渡し、`withExisting` は未指定の既存値を保持する。一方、同版の SDK トレース整形処理は CloudFormation リクエスト全体を含み得ることを架空の ID で確認した。既定の非対話ホストは trace を通常出力しないが、trace を表示する設定やカスタムホストは値を漏らし得るため、入力を含むイベントの抑止、エラー時も含む出力検証が必要。
+
+この案はデプロイ経路全体と依存関係を変更する。導入前にバージョン固定と更新方針、既存全パラメータ・空値・初回作成と更新時の保持、スタック選択、アセット構築・公開、失敗時の動作の互換性を架空値で検証し、許可された環境での検証と独立レビューが必要。変更が重要なアーキテクチャ変更に当たるか、残余リスクを許容できるかを人間と確認し、本番反映には承認を得る。この PR では経路を変更しておらず、**引数露出は未解決**である。GitHub Actions ランナー環境変数・メモリ、CloudFormation および Lambda 環境変数へのアクセスは別途制限が必要。DB の存在、共有設定、接続権限は未検証であり、実データ保存には別途設計・承認が必要。
 
 ### Lambda 環境変数（参考・CDK が自動設定）
 
