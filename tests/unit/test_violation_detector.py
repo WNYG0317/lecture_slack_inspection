@@ -204,12 +204,13 @@ def test_llm_score_mode_exception_does_not_retry_and_returns_error(
 
     mock_post.assert_not_called()
     mock_openai_client.chat.completions.create.assert_called_once()
-    assert result.is_violation is False
+    assert result.is_violation is None
     assert result.confidence == 0.0
     assert result.article_id is None
     assert result.category is None
     assert result.method == "LLM"
-    assert result.reason.startswith("LLM判定エラー: API failure")
+    assert result.status == "error"
+    assert result.reason == ""
 
 
 # decisions: warn p=0.9、article の確率が 11-xiii 0.6 / 11-v 0.3 / 11-xvi 0.1
@@ -474,7 +475,7 @@ def test_luna_mode_candidate_sanitization(mocker, tmp_articles_file, mock_openai
     assert result2.article_id == "11-xvi"
 
 
-# luna: 1 段目が例外 → is_violation False、reason が "LLM判定エラー" で始まる
+# luna: stage 1 failure is an error, not a verdict
 def test_luna_mode_stage1_exception_returns_error_result(
     mocker, tmp_articles_file, mock_openai_client, monkeypatch
 ):
@@ -488,11 +489,12 @@ def test_luna_mode_stage1_exception_returns_error_result(
     )
     result = detector.detect("テスト投稿")
 
-    assert result.is_violation is False
+    assert result.is_violation is None
     assert result.confidence == 0.0
     assert result.article_id is None
     assert result.method == "Luna"
-    assert result.reason.startswith("LLM判定エラー: Stage 1 LLM failure")
+    assert result.status == "error"
+    assert result.reason == ""
 
 
 # 2 段目の prompt で、投稿本文に {{article_guide}} という文字列があっても展開されない

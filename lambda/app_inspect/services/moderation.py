@@ -1,7 +1,7 @@
 from typing import Optional
 from openai import OpenAI
 from .models import ModerationResult, normalize_result
-from .violation_detector import ViolationDetector
+from .violation_detector import ViolationDetector, classification_error_type
 
 
 
@@ -34,6 +34,7 @@ def run_moderation(
 
         return normalize_result({
             "is_violation": result.is_violation,
+            "error_type": result.error_type,
             "severity": _confidence_to_severity(result.confidence),
             "categories": [result.category] if result.category else [],
             "rationale": result.reason,
@@ -43,9 +44,8 @@ def run_moderation(
             "method": result.method,
         })
     except Exception as e:
-        print(f"Detection error: {e}")
         return normalize_result({
-            "is_violation": False,
-            "rationale": f"Error: {e}",
+            "is_violation": None,
+            "error_type": classification_error_type(e),
             "method": None,
         })
