@@ -46,6 +46,20 @@ def test_lambda_a_environment_variables():
     })
 
 
+def test_optional_history_database_parameter():
+    template = _make_template()
+    template.has_parameter("NotionAllRecordDbId", {
+        "Type": "String", "Default": "", "NoEcho": True,
+    })
+    template.has_resource_properties("AWS::Lambda::Function", {
+        "ImageConfig": {"Command": ["app_inspect.handler.lambda_handler"]},
+        "Environment": {"Variables": assertions.Match.object_like({
+            "NOTION_ALL_RECORD_DB_ID": {"Ref": "NotionAllRecordDbId"},
+            "NOTION_DB_ID": {"Ref": "NotionDbId"},
+        })},
+    })
+
+
 def test_apigw_created():
     """API Gatewayが正しい名前・エンドポイント設定で作成されていることを確認"""
     template = _make_template()

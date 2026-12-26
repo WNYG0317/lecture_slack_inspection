@@ -1,5 +1,6 @@
 import os
-from dataclasses import dataclass
+import re
+from dataclasses import dataclass, field
 from common.secret_manager import get_secret, get_parameter_by_name
 
 @dataclass(frozen=True)
@@ -21,8 +22,20 @@ class InspectConfig:
 
     use_mock_openai: bool
 
+    notion_all_record_db_id: str = field(default="", repr=False)
+
 def load_signing_secret() -> str:
     return get_secret("SLACK_SIGNING_SECRET_PARAM_NAME")
+
+
+def _optional_history_db_id() -> str:
+    value = os.getenv("NOTION_ALL_RECORD_DB_ID", "").strip()
+    if value and not re.fullmatch(
+        r"(?:[0-9a-fA-F]{32}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})",
+        value,
+    ):
+        raise RuntimeError("Invalid NOTION_ALL_RECORD_DB_ID: expected a Notion database ID")
+    return value
 
 def load_config(team_id: str) -> InspectConfig:
     def _get_env(name: str, required: bool = False, default: str = "") -> str:
@@ -48,6 +61,7 @@ def load_config(team_id: str) -> InspectConfig:
         notion_api_key=get_secret("NOTION_API_KEY_PARAM_NAME"),
         alert_private_channel_id=alert_channel_id,
         notion_db_id=_get_env("NOTION_DB_ID"),
+        notion_all_record_db_id=_optional_history_db_id(),
         notion_template_db_id=_get_env("NOTION_TEMPLATE_DB_ID"),
         notion_articles_db_id=_get_env("NOTION_ARTICLES_DB_ID"),
         notion_ws_list_db_id=_get_env("NOTION_WS_LIST_DB_ID"),

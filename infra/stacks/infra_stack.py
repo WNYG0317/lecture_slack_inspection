@@ -100,6 +100,15 @@ class InfraStack(Stack):
             description="Notion Database ID to store violation logs.",
         )
 
+        notion_all_record_db_id = CfnParameter(
+            self,
+            "NotionAllRecordDbId",
+            type="String",
+            default="",
+            no_echo=True,
+            description="Optional Notion database ID for future message history.",
+        )
+
         notion_articles_db_id = CfnParameter(
             self,
             "NotionArticlesDbId",
@@ -199,6 +208,7 @@ class InfraStack(Stack):
                 "OPENAI_API_KEY_PARAM_NAME": openai_api_key_param_name.value_as_string,
                 "NOTION_API_KEY_PARAM_NAME": notion_api_key_param_name.value_as_string,
                 "NOTION_DB_ID": notion_db_id.value_as_string,
+                "NOTION_ALL_RECORD_DB_ID": notion_all_record_db_id.value_as_string,
                 "NOTION_TEMPLATE_DB_ID": notion_template_db_id.value_as_string,
                 "NOTION_ARTICLES_DB_ID": notion_articles_db_id.value_as_string,
                 "NOTION_HEALTH_DB_ID": notion_health_db_id.value_as_string,

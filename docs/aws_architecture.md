@@ -124,6 +124,7 @@ Slack 投稿監視 Bot の AWS 構成記録と、ゼロから再構築（復旧�
 | CFn パラメータ | 既定値 | 内容 |
 |---|---|---|
 | `NotionDbId` | （必須） | 違反ログ DB の ID |
+| `NotionAllRecordDbId` | `""` | 将来の投稿履歴 DB ID（Lambda A のみ、任意） |
 | `NotionArticlesDbId` | `""` | 条文マスタ DB の ID |
 | `NotionTemplateDbId` | `""` | 警告/リマインドのテンプレ DB の ID |
 | `NotionHealthDbId` | `""` | ヘルスチェック状態 DB の ID |
@@ -135,6 +136,8 @@ Slack 投稿監視 Bot の AWS 構成記録と、ゼロから再構築（復旧�
 | `SlackBotScopes` | `chat:write,channels:read,channels:history,users:read,team:read` | OAuth 要求スコープ（Slack App 設定と一致必須） |
 | `SlackInstallationParamPrefix` | `/slack/installation` | ワークスペース別トークンの SSM プレフィックス |
 | 各 `*ParamName` | 上表の既定パス | 各シークレットの SSM パス |
+
+手動 CD は GitHub Actions Secret `NOTION_ALL_RECORD` の値を `NotionAllRecordDbId` に渡し、Lambda A の `NOTION_ALL_RECORD_DB_ID` に設定する。未設定または空白のみなら空として扱い、設定する場合は 32 桁の16進 ID またはハイフン区切り UUID とする。既存の `NOTION_DB_ID` とは別で、ここでは保存処理を有効化しない。CFn の NoEcho はパラメータ表示を隠すが、Lambda 環境変数など値の利用先へのアクセスを制限するものではない。DB の存在、共有設定、接続権限は未検証であり、実データ保存には別途設計・承認が必要。
 
 ### Lambda 環境変数（参考・CDK が自動設定）
 
