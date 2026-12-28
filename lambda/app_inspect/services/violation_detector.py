@@ -108,6 +108,9 @@ class DetectionResult:
     category: Optional[str]
     reason: str
     error_type: Optional[str] = None
+    score_value: Optional[float] = None
+    score_kind: Optional[str] = None
+    score_max: Optional[float] = None
 
     @property
     def status(self) -> str:
@@ -228,6 +231,9 @@ class ViolationDetector:
                 article_id=aid,
                 category=category,
                 reason=reason,
+                score_value=result.get("score_value"),
+                score_kind=result.get("score_kind"),
+                score_max=result.get("score_max"),
             )
         except Exception as error:
             return DetectionResult(None, 0.0, method, None, None, "", classification_error_type(error))
@@ -280,6 +286,9 @@ class ViolationDetector:
 
         return {
             "is_violation": score >= 51,
+            "score_value": score,
+            "score_kind": "violation_score",
+            "score_max": 100,
             "confidence": r.get("confidence", 0.5),
             "article_id": r.get("article_id"),
             "category": r.get("category"),
@@ -446,6 +455,9 @@ class ViolationDetector:
         return {
             "is_violation": is_warn,
             "confidence": p_warn,
+            "score_value": p_warn,
+            "score_kind": "warn_probability",
+            "score_max": 1,
             "article_id": article_id,
             "reason": reason,
             "candidates": candidate_ids,

@@ -42,6 +42,9 @@ def run_moderation(
             "confidence": result.confidence,
             "article_id": result.article_id,
             "method": result.method,
+            "score_value": getattr(result, "score_value", None),
+            "score_kind": getattr(result, "score_kind", None),
+            "score_max": getattr(result, "score_max", None),
         })
     except Exception as e:
         return normalize_result({

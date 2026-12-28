@@ -16,6 +16,9 @@ class ModerationResult:
     article_id: str | None = None
     method: str | None = None
     error_type: str | None = None
+    score_value: float | None = None
+    score_kind: str | None = None
+    score_max: float | None = None
 
     @property
     def status(self) -> str:
@@ -80,6 +83,9 @@ def normalize_result(raw: dict) -> ModerationResult:
         article_id=raw.get("article_id"),
         method=method,
         error_type=raw.get("error_type"),
+        score_value=raw.get("score_value"),
+        score_kind=raw.get("score_kind"),
+        score_max=raw.get("score_max"),
     )
 
 

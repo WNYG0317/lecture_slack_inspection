@@ -24,6 +24,7 @@ class InspectConfig:
     use_mock_openai: bool
 
     notion_all_record_db_id: str = field(default="", repr=False)
+    history_enabled: bool = False
 
 def load_signing_secret() -> str:
     return get_secret("SLACK_SIGNING_SECRET_PARAM_NAME")
@@ -66,6 +67,7 @@ def load_config(team_id: str) -> InspectConfig:
         alert_private_channel_id=alert_channel_id,
         notion_db_id=_get_env("NOTION_DB_ID"),
         notion_all_record_db_id=_optional_history_db_id(),
+        history_enabled=_get_env("NOTION_HISTORY_ENABLED").lower() == "true",
         notion_template_db_id=_get_env("NOTION_TEMPLATE_DB_ID"),
         notion_articles_db_id=_get_env("NOTION_ARTICLES_DB_ID"),
         notion_ws_list_db_id=_get_env("NOTION_WS_LIST_DB_ID"),
