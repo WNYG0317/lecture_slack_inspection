@@ -2,7 +2,7 @@
 ISS-01: 違反かどうかを決める段の失敗が「違反なし」になる
 docs/requirements/issues.md の該当の節: ## 詳細 > ### ISS-01 違反かどうかを決める段の失敗が「違反なし」になる
 
-今の動きを固定する特性テスト。不具合を直したら期待値を書き換えること。
+判定失敗を非違反と区別する回帰テスト。
 """
 
 import json
@@ -28,7 +28,8 @@ def test_llm_score_exception_returns_non_violation():
     )
     result = detector.detect("テスト投稿")
 
-    assert result.is_violation is False
+    assert result.is_violation is None
+    assert result.status == "error"
     assert result.confidence == 0.0
 
 
@@ -44,7 +45,8 @@ def test_luna_stage1_exception_returns_non_violation():
     )
     result = detector.detect("テスト投稿")
 
-    assert result.is_violation is False
+    assert result.is_violation is None
+    assert result.status == "error"
     assert result.confidence == 0.0
 
 
@@ -66,7 +68,8 @@ def test_decisions_both_paths_exception_returns_non_violation(mocker):
     )
     result = detector.detect("テスト投稿")
 
-    assert result.is_violation is False
+    assert result.is_violation is None
+    assert result.status == "error"
     assert result.confidence == 0.0
 
 
@@ -79,7 +82,8 @@ def test_run_moderation_detector_exception_returns_non_violation(mocker):
     mock_client = MagicMock()
     result = run_moderation(mock_client, "gpt-4o-mini", "テスト投稿")
 
-    assert result.is_violation is False
+    assert result.is_violation is None
+    assert result.status == "error"
     assert result.method is None
 
 
@@ -137,8 +141,7 @@ def test_moderation_executor_detection_failure_emits_latency_only_and_no_error_l
     )
     result = moderate_fn("テスト投稿")
 
-    assert result.is_violation is False
-    assert mock_emit_metric.call_count == 1
-    call_metric_name = mock_emit_metric.call_args[0][1]
-    assert call_metric_name == "InferenceLatencyMs"
+    assert result.is_violation is None
+    assert result.status == "error"
+    assert [call.args[1] for call in mock_emit_metric.call_args_list] == ["InferenceErrors", "InferenceLatencyMs"]
     mock_log_error.assert_not_called()

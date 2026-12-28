@@ -101,12 +101,33 @@ def _render_template(template: str, **vars: str) -> str:
 
 @dataclass
 class DetectionResult:
-    is_violation: bool
+    is_violation: Optional[bool]
     confidence: float
     method: str
     article_id: Optional[str]
     category: Optional[str]
     reason: str
+    error_type: Optional[str] = None
+
+    @property
+    def status(self) -> str:
+        if self.is_violation is None:
+            return "error" if self.error_type else "pending"
+        return "violation" if self.is_violation else "non_violation"
+
+
+def classification_error_type(error: Exception) -> str:
+    """Categorize failures without exposing exception messages or responses."""
+    name = type(error).__name__.lower()
+    response = getattr(error, "response", None)
+    status = getattr(error, "status_code", None) or getattr(response, "status_code", None)
+    if status in (401, 403) or "authentication" in name or "permissiondenied" in name:
+        return "authentication"
+    if isinstance(error, (TimeoutError, requests.Timeout)) or "timeout" in name:
+        return "timeout"
+    if isinstance(error, (ValueError, TypeError, KeyError, IndexError)):
+        return "invalid_response"
+    return "classification_failure"
 
 
 class ViolationDetector:
@@ -170,42 +191,46 @@ class ViolationDetector:
                 if article:
                     self._article_id_by_title[article] = aid
 
-        if self.detection_mode == "decisions":
-            try:
-                result = self._judge_by_decisions(text, articles)
-                method = "Decisions"
-            except Exception as e:
-                logger.warning("Decisions API failed, falling back to chat completions: %s", e)
+        method = {"decisions": "Decisions", "luna": "Luna", "llm_score": "LLM"}[self.detection_mode]
+        try:
+            if self.detection_mode == "decisions":
+                try:
+                    result = self._judge_by_decisions(text, articles)
+                except Exception:
+                    logger.warning("Decisions API failed; trying chat completions")
+                    method = "LLM-fallback"
+                    result = self._judge_by_chat_pipeline(text, articles)
+            elif self.detection_mode == "luna":
                 result = self._judge_by_chat_pipeline(text, articles)
-                method = "LLM-fallback"
-        elif self.detection_mode == "luna":
-            result = self._judge_by_chat_pipeline(text, articles)
-            method = "Luna"
-        else:
-            result = self._judge_by_llm(text, articles)
-            method = "LLM"
+            else:
+                result = self._judge_by_llm(text, articles)
+            confidence = result.get("confidence", 0.0)
+            if isinstance(confidence, bool) or not isinstance(confidence, (int, float)) or not 0 <= confidence <= 1:
+                raise ValueError("invalid confidence")
 
-        aid = self._normalize_article_id(result.get("article_id"))
-        title = self._article_title_by_id.get(aid) if aid else None
-        reason = result.get("reason", "")
-        if aid and title:
-            reason = f"[{aid} {title}] {reason}"
+            aid = self._normalize_article_id(result.get("article_id"))
+            title = self._article_title_by_id.get(aid) if aid else None
+            reason = result.get("reason", "")
+            if aid and title:
+                reason = f"[{aid} {title}] {reason}"
 
-        category = result.get("category")
-        if aid:
-            for a in articles:
-                if a.get("id") == aid:
-                    category = a.get("category")
-                    break
+            category = result.get("category")
+            if aid:
+                for a in articles:
+                    if a.get("id") == aid:
+                        category = a.get("category")
+                        break
 
-        return DetectionResult(
-            is_violation=bool(result.get("is_violation", False)),
-            confidence=float(result.get("confidence", 0.0)),
-            method=method,
-            article_id=aid,
-            category=category,
-            reason=reason,
-        )
+            return DetectionResult(
+                is_violation=bool(result.get("is_violation", False)),
+                confidence=float(confidence),
+                method=method,
+                article_id=aid,
+                category=category,
+                reason=reason,
+            )
+        except Exception as error:
+            return DetectionResult(None, 0.0, method, None, None, "", classification_error_type(error))
 
     def _normalize_article_id(self, article_id: Optional[str]) -> Optional[str]:
         if not article_id:
@@ -240,33 +265,26 @@ class ViolationDetector:
         messages = [{"role": "user", "content": prompt}]
         response_format = _get_response_format()
 
-        try:
-            resp = self.client.chat.completions.create(
-                model=self.judge_model,
-                messages=messages,
-                response_format=response_format,
-            )
+        resp = self.client.chat.completions.create(
+            model=self.judge_model,
+            messages=messages,
+            response_format=response_format,
+        )
 
-            content = (resp.choices[0].message.content or "").strip()
-            r = json.loads(content) if content else {}
+        content = (resp.choices[0].message.content or "").strip()
+        r = json.loads(content) if content else {}
 
-            score = r.get("violation_score", 0)
+        score = r["violation_score"]
+        if isinstance(score, bool) or not isinstance(score, (int, float)) or not 0 <= score <= 100:
+            raise ValueError("invalid score")
 
-            return {
-                "is_violation": score >= 51,
-                "confidence": r.get("confidence", 0.5),
-                "article_id": r.get("article_id"),
-                "category": r.get("category"),
-                "reason": r.get("reason", ""),
-            }
-        except Exception as e:
-            return {
-                "is_violation": False,
-                "confidence": 0.0,
-                "article_id": None,
-                "category": None,
-                "reason": f"LLM判定エラー: {e}",
-            }
+        return {
+            "is_violation": score >= 51,
+            "confidence": r.get("confidence", 0.5),
+            "article_id": r.get("article_id"),
+            "category": r.get("category"),
+            "reason": r.get("reason", ""),
+        }
 
     def _choose_article(self, text: str, candidates: list[dict]) -> dict:
         if not candidates:
@@ -326,8 +344,8 @@ class ViolationDetector:
         try:
             chosen = self._choose_article(text, candidate_dicts)
             return chosen.get("article_id"), chosen.get("reason", "")
-        except Exception as e:
-            logger.warning("Article choice failed: %s", e)
+        except Exception:
+            logger.warning("Article choice failed; using the first candidate")
             fallback_id = candidate_dicts[0]["id"] if candidate_dicts else None
             return fallback_id, fallback_reason
 
@@ -394,6 +412,8 @@ class ViolationDetector:
             raise ValueError("warn probability is missing in verdict answer")
 
         p_warn = float(p_warn)
+        if not 0 <= p_warn <= 1:
+            raise ValueError("invalid warn probability")
 
         article_ans = next((ans for ans in answers if ans.get("name") == "article"), None)
         if not article_ans:
@@ -464,60 +484,53 @@ class ViolationDetector:
             },
         }
 
-        try:
-            resp = self.client.chat.completions.create(
-                model=self.judge_model,
-                messages=[{"role": "user", "content": prompt}],
-                response_format=response_format,
-            )
-            content = (resp.choices[0].message.content or "").strip()
-            r = json.loads(content) if content else {}
+        resp = self.client.chat.completions.create(
+            model=self.judge_model,
+            messages=[{"role": "user", "content": prompt}],
+            response_format=response_format,
+        )
+        content = (resp.choices[0].message.content or "").strip()
+        r = json.loads(content) if content else {}
 
-            decision = r.get("decision")
-            is_warn = (decision == "warn")
-            step1_reason = r.get("reason", "")
+        decision = r.get("decision")
+        if decision not in ("warn", "safe"):
+            raise ValueError("invalid decision")
+        is_warn = (decision == "warn")
+        step1_reason = r.get("reason", "")
 
-            valid_ids = {a["id"] for a in articles}
-            raw_candidates = r.get("candidates", [])
-            if not isinstance(raw_candidates, list):
-                raw_candidates = []
+        valid_ids = {a["id"] for a in articles}
+        raw_candidates = r.get("candidates", [])
+        if not isinstance(raw_candidates, list):
+            raw_candidates = []
 
-            candidate_ids = []
-            for cid in raw_candidates:
-                if cid in valid_ids and cid not in candidate_ids:
-                    candidate_ids.append(cid)
-                    if len(candidate_ids) == TOP_K:
-                        break
+        candidate_ids = []
+        for cid in raw_candidates:
+            if cid in valid_ids and cid not in candidate_ids:
+                candidate_ids.append(cid)
+                if len(candidate_ids) == TOP_K:
+                    break
 
-            if not candidate_ids:
-                if "11-xvi" in valid_ids:
-                    candidate_ids = ["11-xvi"]
-                elif articles:
-                    candidate_ids = [articles[0]["id"]]
-                else:
-                    candidate_ids = []
-
-            if is_warn:
-                article_id, step2_reason = self._pick_article(
-                    text, candidate_ids, articles, step1_reason
-                )
-                final_reason = f"[luna] {step2_reason}"
+        if not candidate_ids:
+            if "11-xvi" in valid_ids:
+                candidate_ids = ["11-xvi"]
+            elif articles:
+                candidate_ids = [articles[0]["id"]]
             else:
-                article_id = None
-                final_reason = f"[luna] {step1_reason}"
+                candidate_ids = []
 
-            return {
-                "is_violation": is_warn,
-                "confidence": 0.8 if is_warn else 0.2,
-                "article_id": article_id,
-                "reason": final_reason,
-                "candidates": candidate_ids,
-            }
-        except Exception as e:
-            return {
-                "is_violation": False,
-                "confidence": 0.0,
-                "article_id": None,
-                "category": None,
-                "reason": f"LLM判定エラー: {e}",
-            }
+        if is_warn:
+            article_id, step2_reason = self._pick_article(
+                text, candidate_ids, articles, step1_reason
+            )
+            final_reason = f"[luna] {step2_reason}"
+        else:
+            article_id = None
+            final_reason = f"[luna] {step1_reason}"
+
+        return {
+            "is_violation": is_warn,
+            "confidence": 0.8 if is_warn else 0.2,
+            "article_id": article_id,
+            "reason": final_reason,
+            "candidates": candidate_ids,
+        }

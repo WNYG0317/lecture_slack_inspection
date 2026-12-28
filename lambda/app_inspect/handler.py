@@ -14,7 +14,8 @@ from .components.slack_event_parser import parse_slack_message_event
 from .services.config import load_config, load_signing_secret
 from .services.inspection_flow import handle_edited_message, handle_new_message
 from .services.moderation import run_moderation
-from .services.models import ModerationResult
+from .services.models import ModerationResult, normalize_result
+from .services.violation_detector import classification_error_type
 
 SERVICE = "app_inspect"
 
@@ -64,16 +65,19 @@ def _build_moderation_executor(
             except Exception as e:
                 log_error(context, action="fetch_local_rules", error=e)
 
-            openai_client = OpenAI(api_key=cfg.openai_api_key)
-            log_info(context, action="info_text", text=text[:20]) # 違反対象のメッセージ最初の20文字を記録
-            
-            result = run_moderation(
-                openai_client,
-                cfg.openai_model,
-                text,
-                extra_articles=extra_articles,
-            )
+            try:
+                openai_client = OpenAI(api_key=cfg.openai_api_key)
+                result = run_moderation(
+                    openai_client,
+                    cfg.openai_model,
+                    text,
+                    extra_articles=extra_articles,
+                )
+            except Exception as error:
+                result = normalize_result({"is_violation": None, "error_type": classification_error_type(error)})
 
+        if result.status == "error":
+            emit_metric(context, "InferenceErrors", 1)
         emit_metric(context, "InferenceLatencyMs", inference_timer.ms(), unit="Milliseconds")
         return result
 
@@ -170,7 +174,10 @@ def lambda_handler(event: dict, context: Any) -> dict:
             )
 
         emit_metric(context, "TotalLatencyMs", total_timer.ms(), unit="Milliseconds")
-        write_health(SERVICE, "正常", notion_api_key=cfg.notion_api_key)
+        if response.get("body") == "classification_error":
+            write_health(SERVICE, "エラー", "classification_error", notion_api_key=cfg.notion_api_key)
+        else:
+            write_health(SERVICE, "正常", notion_api_key=cfg.notion_api_key)
         return response
 
     except Exception as e:
