@@ -61,6 +61,12 @@ class HistoryWriter:
         return page_id
 
     def finish(self, page_id: str, result: ModerationResult, chat_model: str) -> None:
+        props = self._result_properties(result, chat_model)
+        response = requests.patch(f"{API}/pages/{page_id}", headers=self.headers,
+                                  json={"properties": props}, timeout=3)
+        response.raise_for_status()
+
+    def _result_properties(self, result: ModerationResult, chat_model: str) -> dict:
         props = {"Status": {"select": {"name": result.status}}}
         if result.error_type in {"authentication", "timeout", "invalid_response", "classification_failure"}:
             props["Error type"] = _rich(result.error_type)
@@ -78,8 +84,32 @@ class HistoryWriter:
                 props["Score"] = {"number": result.score_value}
                 props["Score kind"] = _rich(result.score_kind)
                 props["Score maximum"] = {"number": result.score_max}
-        response = requests.patch(f"{API}/pages/{page_id}", headers=self.headers,
-                                  json={"properties": props}, timeout=3)
+        return props
+
+    def record(self, event: InspectEvent, event_id: str, result: ModerationResult, chat_model: str) -> None:
+        """Create the terminal outcome directly; a retry may still race or duplicate."""
+        query = requests.post(
+            f"{API}/databases/{self.database_id}/query", headers=self.headers,
+            json={"filter": {"property": "Event ID", "rich_text": {"equals": event_id}}, "page_size": 2}, timeout=3,
+        )
+        query.raise_for_status()
+        data = query.json()
+        if not isinstance(data, dict) or not isinstance(data.get("results"), list):
+            raise ValueError("invalid query response")
+        if data["results"] or data.get("has_more"):
+            logger.warning("history_duplicate_detected" if len(data["results"]) > 1 or data.get("has_more") else "history_existing_event")
+            return
+        props = {
+            "Name": {"title": [{"text": {"content": "Slack event"}}]},
+            "Event ID": _rich(event_id), "Team ID": _rich(event.team_id),
+            "Channel ID": _rich(event.channel_id), "Message TS": _rich(event.message_ts),
+            "Event TS": _rich(event.event_ts or ""), "Event kind": _rich(event.kind),
+            "Recorded at": {"date": {"start": datetime.now(timezone.utc).isoformat()}},
+            "Preserve": {"checkbox": False},
+            **self._result_properties(result, chat_model),
+        }
+        response = requests.post(f"{API}/pages", headers=self.headers,
+                                 json={"parent": {"database_id": self.database_id}, "properties": props}, timeout=3)
         response.raise_for_status()
 
 

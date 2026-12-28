@@ -1,4 +1,5 @@
 import re
+import json
 
 import aws_cdk as core
 import aws_cdk.assertions as assertions
@@ -75,6 +76,7 @@ def test_history_opt_in_parameter_defaults_off_and_is_inspect_only():
     })
     resources = template.find_resources("AWS::Lambda::Function")
     inspect_count = 0
+    writer_count = 0
     for resource in resources.values():
         props = resource["Properties"]
         variables = props.get("Environment", {}).get("Variables", {})
@@ -84,7 +86,25 @@ def test_history_opt_in_parameter_defaults_off_and_is_inspect_only():
             assert variables["NOTION_HISTORY_ENABLED"] == {"Ref": "NotionHistoryEnabled"}
         else:
             assert "NOTION_HISTORY_ENABLED" not in variables
+        if command == ["app_inspect.history_handler.lambda_handler"]:
+            writer_count += 1
+            assert variables["NOTION_ALL_RECORD_DB_ID"] == {"Ref": "NotionAllRecordDbId"}
+            assert variables["NOTION_API_KEY_PARAM_NAME"] == {"Ref": "NotionApiKeyParamName"}
     assert inspect_count == 1
+    assert writer_count == 1
+    template.has_resource_properties("AWS::IAM::Policy", {
+        "PolicyDocument": {"Statement": assertions.Match.array_with([
+            assertions.Match.object_like({"Action": "lambda:InvokeFunction", "Effect": "Allow"}),
+        ])},
+    })
+    statements = [statement for policy in template.find_resources("AWS::IAM::Policy").values()
+                  for statement in policy["Properties"]["PolicyDocument"]["Statement"]]
+    invoke = [s for s in statements if "lambda:InvokeFunction" in
+              ([s["Action"]] if isinstance(s["Action"], str) else s["Action"])]
+    assert invoke
+    for statement in invoke:
+        assert statement["Resource"] != "*"
+        assert "LambdaHistoryWriter" in json.dumps(statement["Resource"])
 
 
 def test_apigw_created():

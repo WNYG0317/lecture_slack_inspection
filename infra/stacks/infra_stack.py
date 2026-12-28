@@ -117,7 +117,7 @@ class InfraStack(Stack):
             type="String",
             default="false",
             allowed_values=["false", "true"],
-            description="Reserved history opt-in; recording remains disconnected pending isolation design.",
+            description="Enable best-effort asynchronous Notion history after inspection.",
         )
 
         notion_articles_db_id = CfnParameter(
@@ -203,6 +203,27 @@ class InfraStack(Stack):
         # -----------------------------
         # 3. Lambda A: Slack投稿監視 (app_inspect)
         # -----------------------------
+        history_writer = _lambda.DockerImageFunction(
+            self, "LambdaHistoryWriter",
+            code=_lambda.DockerImageCode.from_image_asset(
+                directory="../lambda/",
+                exclude=["app_alert", "app_oauth", "app_remind", "app_batch", "app_admin"],
+            ),
+            timeout=Duration.seconds(30), memory_size=512,
+            log_retention=logs.RetentionDays.ONE_WEEK,
+            environment={
+                "NOTION_API_KEY_PARAM_NAME": notion_api_key_param_name.value_as_string,
+                "NOTION_ALL_RECORD_DB_ID": notion_all_record_db_id.value_as_string,
+            },
+        )
+        history_writer.node.default_child.add_property_override(
+            "ImageConfig", {"Command": ["app_inspect.history_handler.lambda_handler"]},
+        )
+        history_writer.add_to_role_policy(iam.PolicyStatement(
+            actions=["ssm:GetParameter"],
+            resources=[get_param_arn(notion_api_key_param_name.value_as_string)],
+        ))
+
         lambda_a = _lambda.DockerImageFunction(
             self,
             "LambdaA_AppInspect",
@@ -221,6 +242,7 @@ class InfraStack(Stack):
                 "NOTION_DB_ID": notion_db_id.value_as_string,
                 "NOTION_ALL_RECORD_DB_ID": notion_all_record_db_id.value_as_string,
                 "NOTION_HISTORY_ENABLED": notion_history_enabled.value_as_string,
+                "HISTORY_WRITER_FUNCTION_NAME": history_writer.function_name,
                 "NOTION_TEMPLATE_DB_ID": notion_template_db_id.value_as_string,
                 "NOTION_ARTICLES_DB_ID": notion_articles_db_id.value_as_string,
                 "NOTION_HEALTH_DB_ID": notion_health_db_id.value_as_string,
@@ -236,6 +258,7 @@ class InfraStack(Stack):
             "ImageConfig",
             {"Command": ["app_inspect.handler.lambda_handler"]},
         )
+        history_writer.grant_invoke(lambda_a)
 
         # -----------------------------
         # 4. Lambda B: アラート対応 (app_alert)
