@@ -124,6 +124,7 @@ Slack 投稿監視 Bot の AWS 構成記録と、ゼロから再構築（復旧�
 | CFn パラメータ | 既定値 | 内容 |
 |---|---|---|
 | `NotionDbId` | （必須） | 違反ログ DB の ID |
+| `NotionAllRecordDbId` | `""` | 将来の投稿履歴 DB ID（Lambda A のみ、任意） |
 | `NotionArticlesDbId` | `""` | 条文マスタ DB の ID |
 | `NotionTemplateDbId` | `""` | 警告/リマインドのテンプレ DB の ID |
 | `NotionHealthDbId` | `""` | ヘルスチェック状態 DB の ID |
@@ -135,6 +136,14 @@ Slack 投稿監視 Bot の AWS 構成記録と、ゼロから再構築（復旧�
 | `SlackBotScopes` | `chat:write,channels:read,channels:history,users:read,team:read` | OAuth 要求スコープ（Slack App 設定と一致必須） |
 | `SlackInstallationParamPrefix` | `/slack/installation` | ワークスペース別トークンの SSM プレフィックス |
 | 各 `*ParamName` | 上表の既定パス | 各シークレットの SSM パス |
+
+手動 CD は GitHub Actions Secret `NOTION_ALL_RECORD` の値を `NotionAllRecordDbId` に渡し、Lambda A の `NOTION_ALL_RECORD_DB_ID` に設定する。未設定または空白のみなら空として扱い、設定する場合は 32 桁の16進 ID またはハイフン区切り UUID とする。CloudFormation は空または上記形式のみ受け付ける。Lambda 側で不正値を検出した場合は値を記録せず警告し、履歴設定を無効にして既存の監視を続ける。既存の `NOTION_DB_ID` とは別で、ここでは保存処理を有効化しない。
+
+**未解決の制約:** 現在の CDK CLI はこの値をプロセス引数で受け取り、同じランナー上で引数を読めるプロセスに露出し得る。GitHub のマスキングや CloudFormation の NoEcho はこれを防がない。NoEcho はパラメータ表示を隠すが、CloudFormation が値を処理することや Lambda 環境変数・AWS API の閲覧権限を制限するものではない。ランナーと AWS の権限を制限し、この経路の承認前に露出リスクを判断すること。
+
+引数露出の解消案は、既存の CDK CLI でシークレットを渡さず合成した Cloud Assembly を使い、[AWS CDK Toolkit Library](https://docs.aws.amazon.com/cdk/v2/guide/toolkit-library-configure-ca.html) の `fromAssemblyDirectory` と `deploy` を呼び、`StackParameters.withExisting` にランナーの環境変数からメモリ内で値を渡す方法である。Toolkit Library 1.49.0 の実装ではパラメータは `NotionAllRecordDbId` のような平坦なキーで渡し、`withExisting` は未指定の既存値を保持する。一方、同版の SDK トレース整形処理は CloudFormation リクエスト全体を含み得ることを架空の ID で確認した。既定の非対話ホストは trace を通常出力しないが、trace を表示する設定やカスタムホストは値を漏らし得るため、入力を含むイベントの抑止、エラー時も含む出力検証が必要。
+
+この案はデプロイ経路全体と依存関係を変更する。導入前にバージョン固定と更新方針、既存全パラメータ・空値・初回作成と更新時の保持、スタック選択、アセット構築・公開、失敗時の動作の互換性を架空値で検証し、許可された環境での検証と独立レビューが必要。変更が重要なアーキテクチャ変更に当たるか、残余リスクを許容できるかを人間と確認し、本番反映には承認を得る。この PR では経路を変更しておらず、**引数露出は未解決**である。GitHub Actions ランナー環境変数・メモリ、CloudFormation および Lambda 環境変数へのアクセスは別途制限が必要。DB の存在、共有設定、接続権限は未検証であり、実データ保存には別途設計・承認が必要。
 
 ### Lambda 環境変数（参考・CDK が自動設定）
 
