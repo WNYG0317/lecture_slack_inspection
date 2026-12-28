@@ -136,7 +136,7 @@ def test_retention_dry_run_preservation_and_boundary():
 
 
 @pytest.mark.parametrize("enabled", [False, True])
-def test_handler_history_gate_preserves_response(
+def test_handler_never_invokes_history_and_preserves_violation_alert(
     enabled, mocker, mock_config, mock_external_services, load_contract_fixture,
 ):
     from app_inspect.handler import lambda_handler
@@ -144,13 +144,19 @@ def test_handler_history_gate_preserves_response(
     mock_config.notion_all_record_db_id = "fake-db"
     mock_external_services["signature"].is_valid_request.return_value = True
     mock_external_services["slack"].users_info.return_value = {"user": {"real_name": "Synthetic"}}
-    mocker.patch("app_inspect.handler.run_moderation", return_value=outcome(False))
+    moderation = mocker.patch("app_inspect.handler.run_moderation", return_value=outcome(True, method="LLM"))
     mocker.patch("app_inspect.handler.load_signing_secret", return_value="fake")
     mocker.patch("app_inspect.handler.write_health")
-    writer_cls = mocker.patch("app_inspect.handler.HistoryWriter")
-    writer_cls.return_value.begin.return_value = "page"
+    # Any history call would fail; no slow/failed history service is on the critical path.
+    begin = mocker.patch("app_inspect.services.message_history.HistoryWriter.begin", side_effect=AssertionError("history must not run"))
+    finish = mocker.patch("app_inspect.services.message_history.HistoryWriter.finish", side_effect=AssertionError("history must not run"))
+    mock_external_services["slack"].chat_getPermalink.return_value = {"permalink": "https://example.invalid"}
+    mock_external_services["slack"].chat_postMessage.return_value = {"ok": True, "ts": "100.001"}
+    mock_config.min_severity_to_alert = "low"
     result = lambda_handler(load_contract_fixture("event_api_message.json"), {})
     assert result == {"statusCode": 200, "body": "ok"}
-    assert writer_cls.call_count == int(enabled)
-    if enabled:
-        writer_cls.return_value.finish.assert_called_once()
+    moderation.assert_called_once()
+    mock_external_services["notion"].create_violation_log.assert_called_once()
+    mock_external_services["slack"].chat_postMessage.assert_called_once()
+    begin.assert_not_called()
+    finish.assert_not_called()

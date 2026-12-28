@@ -13,7 +13,6 @@ from common.observability import Timer, build_context, emit_metric, log_error, l
 from .components.slack_event_parser import parse_slack_message_event
 from .services.config import load_config, load_signing_secret
 from .services.inspection_flow import handle_edited_message, handle_new_message
-from .services.message_history import HistoryWriter, wrap_moderation
 from .services.moderation import run_moderation
 from .services.models import ModerationResult, normalize_result
 from .services.violation_detector import classification_error_type
@@ -155,12 +154,10 @@ def lambda_handler(event: dict, context: Any) -> dict:
         )
         moderate_text = _build_moderation_executor(context, cfg, notion, team_id)
 
-        if cfg.history_enabled is True and cfg.notion_all_record_db_id:
-            writer = HistoryWriter(cfg.notion_api_key, cfg.notion_all_record_db_id)
-            moderate_text = wrap_moderation(
-                writer, inspect_event, body_json.get("event_id"), moderate_text,
-                cfg.openai_model,
-            )
+        if cfg.history_enabled is True:
+            # Synchronous history would put existing moderation/alerts at risk.
+            # The setting is reserved until an isolated execution path is approved.
+            log_info(context, action="history_unavailable", result="disabled")
 
         if inspect_event.kind == "new_message":
             response = handle_new_message(

@@ -68,6 +68,25 @@ def test_optional_history_database_parameter():
     })
 
 
+def test_history_opt_in_parameter_defaults_off_and_is_inspect_only():
+    template = _make_template()
+    template.has_parameter("NotionHistoryEnabled", {
+        "Type": "String", "Default": "false", "AllowedValues": ["false", "true"],
+    })
+    resources = template.find_resources("AWS::Lambda::Function")
+    inspect_count = 0
+    for resource in resources.values():
+        props = resource["Properties"]
+        variables = props.get("Environment", {}).get("Variables", {})
+        command = props.get("ImageConfig", {}).get("Command", [])
+        if command == ["app_inspect.handler.lambda_handler"]:
+            inspect_count += 1
+            assert variables["NOTION_HISTORY_ENABLED"] == {"Ref": "NotionHistoryEnabled"}
+        else:
+            assert "NOTION_HISTORY_ENABLED" not in variables
+    assert inspect_count == 1
+
+
 def test_apigw_created():
     """API Gatewayが正しい名前・エンドポイント設定で作成されていることを確認"""
     template = _make_template()
