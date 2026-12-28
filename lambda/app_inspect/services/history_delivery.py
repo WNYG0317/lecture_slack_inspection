@@ -13,10 +13,10 @@ def submit_history(function_name, inspect_event, event_id, result, chat_model):
     if not all(isinstance(v, str) and v and len(v) <= 200 for v in
                (function_name, event_id, inspect_event.team_id, inspect_event.channel_id, inspect_event.message_ts)):
         logger.warning("history_submit_missing_identity")
-        return
+        return False
     if result.status not in ("violation", "non_violation", "error"):
         logger.warning("history_submit_no_terminal_result")
-        return
+        return False
     payload = {
         "event_id": event_id, "team_id": inspect_event.team_id,
         "channel_id": inspect_event.channel_id, "message_ts": inspect_event.message_ts,
@@ -41,5 +41,8 @@ def submit_history(function_name, inspect_event, event_id, result, chat_model):
                                  Payload=json.dumps(payload).encode("utf-8"))
         if response.get("StatusCode") != 202:
             logger.warning("history_submit_failed")
+            return False
+        return True
     except Exception:
         logger.warning("history_submit_failed")
+        return False

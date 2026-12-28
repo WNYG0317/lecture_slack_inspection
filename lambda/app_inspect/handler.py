@@ -90,6 +90,12 @@ def lambda_handler(event: dict, context: Any) -> dict:
     context = build_context(event, context, service=SERVICE)
     total_timer = Timer()
     log_info(context, action="request_received")
+    actual_result = []
+    history_enabled = False
+    moderation_started = False
+    inspect_event = None
+    event_id = None
+    chat_model = ""
 
     try:
         raw_headers = event.get("headers") or {}
@@ -156,10 +162,14 @@ def lambda_handler(event: dict, context: Any) -> dict:
         )
         moderate_text = _build_moderation_executor(context, cfg, notion, team_id)
 
-        actual_result = []
-        if cfg.history_enabled is True:
+        history_enabled = cfg.history_enabled is True
+        if history_enabled:
+            event_id = body_json.get("event_id")
+            chat_model = cfg.openai_model
             original_moderate = moderate_text
             def capture_result(text: str) -> ModerationResult:
+                nonlocal moderation_started
+                moderation_started = True
                 result = original_moderate(text)
                 actual_result.append(result)
                 return result
@@ -184,17 +194,10 @@ def lambda_handler(event: dict, context: Any) -> dict:
                 moderate_text=moderate_text,
             )
 
-        emit_metric(context, "TotalLatencyMs", total_timer.ms(), unit="Milliseconds")
         if response.get("body") == "classification_error":
             write_health(SERVICE, "エラー", "classification_error", notion_api_key=cfg.notion_api_key)
         else:
             write_health(SERVICE, "正常", notion_api_key=cfg.notion_api_key)
-        if cfg.history_enabled is True and actual_result:
-            try:
-                submit_history(os.getenv("HISTORY_WRITER_FUNCTION_NAME", ""), inspect_event,
-                               body_json.get("event_id"), actual_result[0], cfg.openai_model)
-            except Exception:
-                log_info(context, action="history_submit_failed", result="fail")
         return response
 
     except Exception as e:
@@ -202,3 +205,25 @@ def lambda_handler(event: dict, context: Any) -> dict:
         emit_metric(context, "handler_error", 1)
         write_health(SERVICE, "エラー", str(e))
         return {"statusCode": 200, "body": "error_handled"}
+    finally:
+        try:
+            if history_enabled and actual_result:
+                try:
+                    accepted = submit_history(os.getenv("HISTORY_WRITER_FUNCTION_NAME", ""), inspect_event,
+                                              event_id, actual_result[0], chat_model)
+                except Exception:
+                    accepted = False
+                    log_info(context, action="history_submit_failed", result="fail")
+                if accepted is False:
+                    emit_metric(context, "HistorySubmissionFailed", 1)
+            elif history_enabled and moderation_started:
+                emit_metric(context, "HistoryOutcomeUnavailable", 1)
+        except Exception:
+            # Observability must not change the existing handler outcome.
+            pass
+        finally:
+            # Metrics must not override an existing response or exception.
+            try:
+                emit_metric(context, "TotalLatencyMs", total_timer.ms(), unit="Milliseconds")
+            except Exception:
+                pass
