@@ -58,7 +58,7 @@ if ($hasCredentialEnvironment) {
 
 ### STS 認証と対象アカウントの照合
 
-`GetCallerIdentity` は認証の確認に使えますが、通常の出力にはアカウント ID と ARN が含まれます。次の PowerShell 例は ID だけを一時変数に受け、信頼できる管理者の案内と一致するか比較し、ID や ARN を出力しません。期待する ID を知らない場合は照合を省略して成功扱いにせず、管理者に確認してください。
+`GetCallerIdentity` は認証の確認に使えますが、通常の出力にはアカウント ID と ARN が含まれます。次の PowerShell 例は ID だけを一時変数に受け、信頼できる管理者の案内と一致するか比較します。`Read-Host` の入力は画面に表示されるため、個人の非共有端末・非共有コンソールでのみ実行し、画面共有・録画中には実行しないでください。ID や ARN をログ、Issue、PR、チャットへコピーしないでください。期待する ID を知らない場合は照合を省略して成功扱いにせず、管理者に確認してください。
 
 ```powershell
 $profile = 'lecture-practical-ai-engineering'
@@ -88,13 +88,37 @@ finally {
 
 ## Python 3.12 / Boto3
 
-リポジトリルートの既存手順に従い、Python 3.12 の仮想環境へ依存関係をインストールします。AWS キーをソースコードや環境ファイルに設定せず、Boto3 に SSO プロファイルを指定します。
+リポジトリルートの既存手順に従い、Python 3.12 の仮想環境へ依存関係をインストールします。`uv venv` は既存の `.venv` を置き換える場合があるため、先に存在を確認します。既存の venv は Python 3.12 であることを検証して再利用し、異なる Python・壊れた環境・不明な内容なら停止して管理者または環境所有者に確認します。既存環境の削除・再作成はこの手順では行いません。`uv pip install` は venv 内の依存関係を変更するため、共有環境ではなく作業者が管理する開発用 venv で実行してください。AWS キーをソースコードや環境ファイルに設定せず、Boto3 に SSO プロファイルを指定します。
 
 ```powershell
-uv venv --python 3.12 .venv
-uv pip install --python .\.venv\Scripts\python.exe -r requirements.txt
-.\.venv\Scripts\python.exe -c "import boto3, botocore; print(f'boto3={boto3.__version__} botocore={botocore.__version__}')"
-.\.venv\Scripts\python.exe -c "import boto3; s=boto3.Session(profile_name='lecture-practical-ai-engineering', region_name='ap-northeast-1'); print(f'region={s.region_name}')"
+$venvPath = '.venv'
+$venvPython = Join-Path $venvPath 'Scripts\python.exe'
+if (Test-Path $venvPath) {
+    if (-not (Test-Path $venvPython)) {
+        throw 'An existing .venv directory is present but is not a recognizable Windows Python venv; do not overwrite it.'
+    }
+    $venvVersion = & $venvPython --version
+    if ($LASTEXITCODE -ne 0 -or $venvVersion -notmatch '^Python 3\.12(?:\.|$)') {
+        throw 'The existing .venv is not a working Python 3.12 environment; do not overwrite it.'
+    }
+} else {
+    uv venv --python 3.12 $venvPath
+    if ($LASTEXITCODE -ne 0) {
+        throw 'uv could not create the Python 3.12 venv.'
+    }
+}
+uv pip install --python $venvPython -r requirements.txt
+if ($LASTEXITCODE -ne 0) {
+    throw 'Dependency installation failed; inspect the venv before retrying.'
+}
+& $venvPython -c "import boto3, botocore; print(f'boto3={boto3.__version__} botocore={botocore.__version__}')"
+if ($LASTEXITCODE -ne 0) {
+    throw 'Boto3 import check failed.'
+}
+& $venvPython -c "import boto3; s=boto3.Session(profile_name='lecture-practical-ai-engineering', region_name='ap-northeast-1'); print(f'region={s.region_name}')"
+if ($LASTEXITCODE -ne 0) {
+    throw 'Boto3 session configuration check failed.'
+}
 ```
 
 この import / セッション確認はモデル推論や Bedrock API 呼び出しではありません。環境変数の認証情報が設定されている場合は Boto3 の認証プロバイダー選択に影響するため、上記の有無チェックを先に行います。Lambda 用依存関係はルートの開発依存関係と推移依存の固定状況が異なります。Lambda コンテナでの再現性は #75 の結果を参照してください。
@@ -110,7 +134,7 @@ aws bedrock list-inference-profiles --profile $profile --region $region --query 
 
 一覧への掲載は、特定の主体が特定のモデル/プロファイルを使って推論できることの証明ではありません。表示されない場合も、アカウントの設定・リージョン・API 権限を確認し、結果だけからモデルの非対応を結論づけないでください。グローバル推論プロファイルは処理先リージョンや講座の規則も別途確認が必要です。
 
-管理者が対象 IAM ロール ARN と評価対象リソース ARN を提供でき、シミュレーション権限がある場合は、IAM シミュレーターで関連アクションのポリシー評価を確認できます。以下の例は一覧取得の権限と、個別のモデル/プロファイル ARN に対する推論関連権限を分けて確認します。モデルまたはプロファイルごとに実行し、ARN はローカルだけで使って出力を共有しないでください。ARN を知らない場合は推測せず管理者に依頼します。
+管理者が対象 IAM ロール ARN と評価対象リソース ARN を提供でき、シミュレーション権限がある場合は、IAM シミュレーターで関連アクションのポリシー評価を確認できます。以下の例は一覧取得の権限と、個別のモデル/プロファイル ARN に対する推論関連権限を分けて確認します。`Read-Host` の ARN 入力は画面に表示され、その後 CLI の引数としてローカルプロセスに渡されます。個人の非共有端末・非共有コンソールでのみ実行し、画面共有・録画中や共有ホストでは使わないでください。ARN やシミュレーション出力をログ、Issue、PR、チャットへコピーしないでください。ARN を知らない場合は推測せず管理者に依頼します。
 
 ```powershell
 $roleArn = Read-Host 'IAM role ARN provided by the AWS administrator'
