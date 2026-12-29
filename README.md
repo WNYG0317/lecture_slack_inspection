@@ -43,9 +43,11 @@ lecture_slack_inspection/
 
 ### Python 依存関係
 
-- `.python-version` と Lambda の Dockerfile は Python 3.12 を使用します。ルートの `requirements.txt` は開発・テスト用、`lambda/requirements.txt` は Lambda イメージ用です。Lambda の boto3 とその推移依存は、開発用と同じ版に固定しています。更新時は両方の互換性を確認してください。
+- `.python-version` と Lambda の Dockerfile は Python 3.12 を使用します。ルートの `requirements.txt` は開発・テスト用、`lambda/requirements.in` は Lambda の直接依存の入力、`lambda/requirements.txt` は推移依存を含む生成済みロックです。Lambda と開発の共通依存を同じ版に固定し、テストで整合性を確認します。
 - `infra/requirements.txt` は CDK 用の別環境で、botocore は 1.42.48（開発・Lambda は 1.42.49）です。これらを同一環境に重ねてインストールする前提ではありません。
-- Lambda のその他の直接依存は固定されていますが、そのすべての推移依存は固定されていません。これらの requirements はハッシュ付きロックファイルではなく、pip、配布物、OS、CPU アーキテクチャにより選ばれる成果物は変わり得ます。Lambda のベースイメージもタグ指定のため、イメージ全体のビット単位の再現性は保証しません。Windows での成功は Linux の Lambda イメージの検証を代替しません。
+- Lambda イメージはロックの SHA-256 を pip で検証し、wheel のみをタスクディレクトリにインストールします。ロックは Python 3.12 向けに生成し、環境マーカーと複数プラットフォームの配布物のハッシュを含みます。OS・CPU によって選択される wheel は異なり、ベースイメージは可変タグのため、イメージ全体のビット単位の再現性は保証しません。Windows での成功や他アーキテクチャ向け wheel の取得は Linux の実行検証を代替しません。
+- 依存更新時は入力とルートの版を合わせ、リポジトリルートから `uv pip compile lambda/requirements.in --constraint requirements.txt --python-version 3.12 --universal --only-binary :all: --generate-hashes --upgrade --no-header --output-file lambda/requirements.txt` でロックを再生成します（今回 uv 0.13.6）。差分、ハッシュ、Python 3.12 の依存解決、テスト、対象アーキテクチャの Lambda イメージを確認してください。ハッシュは成果物の一致を検証するものであり、脆弱性がないことの証明ではありません。
+- urllib3 は 2.8.1 に更新しました。2.6.3 は [GHSA-mf9v-mfxr-j63j](https://github.com/urllib3/urllib3/security/advisories/GHSA-mf9v-mfxr-j63j)、[GHSA-gh4c-6fx4-qh6g](https://github.com/urllib3/urllib3/security/advisories/GHSA-gh4c-6fx4-qh6g)、[GHSA-8988-9cw3-xx77](https://github.com/urllib3/urllib3/security/advisories/GHSA-8988-9cw3-xx77) の対象で、2.8.1 はさらに [後続の修正](https://github.com/urllib3/urllib3/releases/tag/2.8.1) を含みます。requests 2.32.5 は [GHSA-gc5v-m9x4-r6x2](https://github.com/psf/requests/security/advisories/GHSA-gc5v-m9x4-r6x2) の対象ですが、同 advisory は `extract_zipped_paths()` の直接呼び出しに限定され、`lambda/` と `tests/` に直接呼び出しは見つかっていません。requests の更新と他の依存の advisory は別途継続確認が必要です。
 - CI は現在ルートの依存関係をインストール後、pytest 等をアップグレードします。CI 固有の固定と実行環境の整合は #60 で扱います。実サービスの挙動はローカルの依存解決・テストだけでは確認できません。
 
 ---

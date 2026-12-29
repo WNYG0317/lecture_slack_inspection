@@ -1,0 +1,7 @@
+# Lambda direct dependencies and the SDK compatibility pins shared with development.
+boto3==1.42.48
+botocore==1.42.49
+openai==2.20.0
+requests==2.32.5
+slack_sdk==3.40.0
+urllib3==2.8.1
