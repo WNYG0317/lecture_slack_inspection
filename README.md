@@ -41,6 +41,13 @@ lecture_slack_inspection/
 | `app_batch` | 一括スキャン処理 | スケジュール |
 | `app_oauth` | ワークスペース認証 | Slack OAuth |
 
+### Python 依存関係
+
+- `.python-version` と Lambda の Dockerfile は Python 3.12 を使用します。ルートの `requirements.txt` は開発・テスト用、`lambda/requirements.txt` は Lambda イメージ用です。Lambda の boto3 とその推移依存は、開発用と同じ版に固定しています。更新時は両方の互換性を確認してください。
+- `infra/requirements.txt` は CDK 用の別環境で、botocore は 1.42.48（開発・Lambda は 1.42.49）です。これらを同一環境に重ねてインストールする前提ではありません。
+- Lambda のその他の直接依存は固定されていますが、そのすべての推移依存は固定されていません。これらの requirements はハッシュ付きロックファイルではなく、pip、配布物、OS、CPU アーキテクチャにより選ばれる成果物は変わり得ます。Lambda のベースイメージもタグ指定のため、イメージ全体のビット単位の再現性は保証しません。Windows での成功は Linux の Lambda イメージの検証を代替しません。
+- CI は現在ルートの依存関係をインストール後、pytest 等をアップグレードします。CI 固有の固定と実行環境の整合は #60 で扱います。実サービスの挙動はローカルの依存解決・テストだけでは確認できません。
+
 ---
 
 ## 詳細ディレクトリ
