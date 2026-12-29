@@ -41,6 +41,16 @@ lecture_slack_inspection/
 | `app_batch` | 一括スキャン処理 | スケジュール |
 | `app_oauth` | ワークスペース認証 | Slack OAuth |
 
+### Python 依存関係
+
+- `.python-version` と Lambda の Dockerfile は Python 3.12 を使用します。ルートの `requirements.txt` は開発・テスト用、`lambda/requirements.in` は Lambda の直接依存の入力、`lambda/requirements.txt` は推移依存を含む生成済みロックです。Lambda と開発の共通依存を同じ版に固定し、テストで整合性を確認します。
+- `infra/requirements.txt` は CDK 用の別環境で、botocore は 1.42.48（開発・Lambda は 1.42.49）です。これらを同一環境に重ねてインストールする前提ではありません。
+- Lambda イメージはロックの SHA-256 を pip で検証し、wheel のみをタスクディレクトリにインストールします。ロックは Python 3.12 向けに生成し、環境マーカーと複数プラットフォームの配布物のハッシュを含みます。OS・CPU によって選択される wheel は異なり、ベースイメージは可変タグのため、イメージ全体のビット単位の再現性は保証しません。Windows での成功や他アーキテクチャ向け wheel の取得は Linux の実行検証を代替しません。
+- 依存更新時は入力とルートの版を合わせ、リポジトリルートから `uv pip compile lambda/requirements.in --constraint requirements.txt --python-version 3.12 --universal --only-binary :all: --generate-hashes --upgrade --no-header --output-file lambda/requirements.txt` でロックを再生成します（今回 uv 0.13.6）。差分、ハッシュ、Python 3.12 の依存解決、テスト、対象アーキテクチャの Lambda イメージを確認してください。ハッシュは成果物の一致を検証するものであり、脆弱性がないことの証明ではありません。
+- 2026-12-29 にルートと Lambda ロックの 38 の異なる固定版を OSV の PyPI querybatch で照合し、再照合では該当 advisory は返りませんでした（将来の安全性を保証するものではありません）。certifi 2026.10.19、anyio 4.14.2、idna 3.15、requests 2.33.1、および開発用 pytest 9.0.3・Pygments 2.20.0 は、以前の固定版で検出された advisory の修正を含みます。主な根拠は [certifi](https://github.com/advisories/GHSA-6q48-6c7w-9gw2)、[anyio TLS](https://github.com/advisories/GHSA-82r6-8w77-94w6)、[anyio process pool](https://github.com/advisories/GHSA-5p39-cfhj-2xmp)、[idna](https://github.com/advisories/GHSA-65pc-fj4g-8rjx)、[requests](https://github.com/advisories/GHSA-gc5v-m9x4-r6x2)、[pytest](https://github.com/advisories/GHSA-6w46-j5rx-g56g)、[Pygments](https://github.com/advisories/GHSA-5239-wwwm-4pmq) です。urllib3 2.8.1 は [2.8.0 までの修正](https://github.com/urllib3/urllib3/releases/tag/2.8.0) と [後続の修正](https://github.com/urllib3/urllib3/releases/tag/2.8.1) を含みます。
+- 上記監査は `infra/requirements.txt` とベースイメージのシステムパッケージを含みません。infra は変更前の certifi、anyio、idna、requests、urllib3 等を含む別環境であり、CDK の実行時にそれらを利用する可能性があります。既存リスクの評価と修正は #75 / PR #92 の引き継ぎで追跡し、専用の後続対応が必要です。
+- CI は現在ルートの依存関係をインストール後、pytest 等をアップグレードします。CI 固有の固定と実行環境の整合は #60 で扱います。実サービスの挙動はローカルの依存解決・テストだけでは確認できません。
+
 ---
 
 ## 詳細ディレクトリ
