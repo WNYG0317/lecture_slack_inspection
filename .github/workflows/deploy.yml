@@ -41,7 +41,12 @@ jobs:
       - name: CDK Deploy
         env:
           NOTION_ALL_RECORD: ${{ secrets.NOTION_ALL_RECORD }}
+          NOTION_HISTORY_ENABLED: ${{ vars.NOTION_HISTORY_ENABLED || 'false' }}
         run: |
+          if [[ "$NOTION_HISTORY_ENABLED" != "true" && "$NOTION_HISTORY_ENABLED" != "false" ]]; then
+            echo "NOTION_HISTORY_ENABLED must be true or false."
+            exit 1
+          fi
           if [[ -n "${NOTION_ALL_RECORD//[[:space:]]/}" && ! "$NOTION_ALL_RECORD" =~ ^([[:xdigit:]]{32}|[[:xdigit:]]{8}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{12})$ ]]; then
             echo "NOTION_ALL_RECORD must be empty or a Notion database ID."
             exit 1
@@ -49,6 +54,7 @@ jobs:
           if [[ -z "${NOTION_ALL_RECORD//[[:space:]]/}" ]]; then NOTION_ALL_RECORD=""; fi
           npx aws-cdk@2 deploy --all --require-approval never \
             --parameters NotionAllRecordDbId="$NOTION_ALL_RECORD" \
+            --parameters NotionHistoryEnabled="$NOTION_HISTORY_ENABLED" \
             --parameters NotionDbId="${{ secrets.NOTION_DB_ID }}" \
             --parameters NotionTemplateDbId="${{ secrets.NOTION_TEMPLATE_DB_ID }}" \
             --parameters NotionArticlesDbId="${{ secrets.NOTION_ARTICLES_DB_ID }}" \

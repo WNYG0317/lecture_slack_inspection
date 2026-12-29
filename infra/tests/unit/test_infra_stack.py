@@ -1,4 +1,5 @@
 import re
+import json
 
 import aws_cdk as core
 import aws_cdk.assertions as assertions
@@ -14,21 +15,19 @@ def _make_template() -> assertions.Template:
 
 
 def test_lambda_functions_created():
-    """Lambda関数が2つ（DockerImage形式）作成されていることを確認"""
+    """All application image functions are present, regardless of CDK custom-resource Lambdas."""
     template = _make_template()
-    template.resource_count_is("AWS::Lambda::Function", 2)
-    template.has_resource_properties("AWS::Lambda::Function", {
-        "PackageType": "Image",
-        "ImageConfig": {
-            "Command": ["app_inspect.handler.lambda_handler"]
-        },
-    })
-    template.has_resource_properties("AWS::Lambda::Function", {
-        "PackageType": "Image",
-        "ImageConfig": {
-            "Command": ["app_alert.handler.lambda_handler"]
-        },
-    })
+    expected = {
+        "app_inspect.handler.lambda_handler", "app_inspect.history_handler.lambda_handler",
+        "app_alert.handler.lambda_handler", "app_oauth.handler.lambda_handler",
+        "app_remind.handler.lambda_handler", "app_batch.handler.lambda_handler",
+        "app_admin.handler.lambda_handler",
+    }
+    functions = template.find_resources("AWS::Lambda::Function")
+    commands = [r["Properties"]["ImageConfig"]["Command"][0] for r in functions.values()
+                if r["Properties"].get("PackageType") == "Image"]
+    assert len(commands) == len(expected)
+    assert set(commands) == expected
 
 
 def test_lambda_a_environment_variables():
@@ -39,10 +38,10 @@ def test_lambda_a_environment_variables():
         "ImageConfig": {"Command": ["app_inspect.handler.lambda_handler"]},
         "Environment": {
             "Variables": assertions.Match.object_like({
-                "SLACK_BOT_TOKEN_PARAM_NAME": "/slack/bot/token",
-                "SLACK_SIGNING_SECRET_PARAM_NAME": "/slack/signing/secret",
-                "OPENAI_API_KEY_PARAM_NAME": "/openai/api/key",
-                "NOTION_API_KEY_PARAM_NAME": "/notion/api/key",
+                "SLACK_INSTALLATION_PARAM_PREFIX": {"Ref": "SlackInstallationParamPrefix"},
+                "SLACK_SIGNING_SECRET_PARAM_NAME": {"Ref": "SlackSigningSecretParamName"},
+                "OPENAI_API_KEY_PARAM_NAME": {"Ref": "OpenAIApiKeyParamName"},
+                "NOTION_API_KEY_PARAM_NAME": {"Ref": "NotionApiKeyParamName"},
             })
         },
     })
@@ -68,13 +67,47 @@ def test_optional_history_database_parameter():
     })
 
 
-def test_apigw_created():
-    """API Gatewayが正しい名前・エンドポイント設定で作成されていることを確認"""
+def test_history_opt_in_parameter_defaults_off_and_is_inspect_only():
     template = _make_template()
-    # CDK RestApi のデフォルトエンドポイントタイプは EDGE
-    template.has_resource_properties("AWS::ApiGateway::RestApi", {
-        "Name": "slack-bot-api",
-        "EndpointConfiguration": {
-            "Types": ["EDGE"]
-        }
+    template.has_parameter("NotionHistoryEnabled", {
+        "Type": "String", "Default": "false", "AllowedValues": ["false", "true"],
     })
+    resources = template.find_resources("AWS::Lambda::Function")
+    inspect_count = 0
+    writer_count = 0
+    for resource in resources.values():
+        props = resource["Properties"]
+        variables = props.get("Environment", {}).get("Variables", {})
+        command = props.get("ImageConfig", {}).get("Command", [])
+        if command == ["app_inspect.handler.lambda_handler"]:
+            inspect_count += 1
+            assert variables["NOTION_HISTORY_ENABLED"] == {"Ref": "NotionHistoryEnabled"}
+        else:
+            assert "NOTION_HISTORY_ENABLED" not in variables
+        if command == ["app_inspect.history_handler.lambda_handler"]:
+            writer_count += 1
+            assert variables["NOTION_ALL_RECORD_DB_ID"] == {"Ref": "NotionAllRecordDbId"}
+            assert variables["NOTION_API_KEY_PARAM_NAME"] == {"Ref": "NotionApiKeyParamName"}
+    assert inspect_count == 1
+    assert writer_count == 1
+    template.has_resource_properties("AWS::IAM::Policy", {
+        "PolicyDocument": {"Statement": assertions.Match.array_with([
+            assertions.Match.object_like({"Action": "lambda:InvokeFunction", "Effect": "Allow"}),
+        ])},
+    })
+    statements = [statement for policy in template.find_resources("AWS::IAM::Policy").values()
+                  for statement in policy["Properties"]["PolicyDocument"]["Statement"]]
+    invoke = [s for s in statements if "lambda:InvokeFunction" in
+              ([s["Action"]] if isinstance(s["Action"], str) else s["Action"])]
+    assert invoke
+    for statement in invoke:
+        assert statement["Resource"] != "*"
+        assert "LambdaHistoryWriter" in json.dumps(statement["Resource"])
+
+
+def test_apigw_created():
+    """Verify the named API and production stage without assuming implicit defaults."""
+    template = _make_template()
+    template.resource_count_is("AWS::ApiGateway::RestApi", 1)
+    template.has_resource_properties("AWS::ApiGateway::RestApi", {"Name": "slack-bot-api"})
+    template.has_resource_properties("AWS::ApiGateway::Stage", {"StageName": "prod"})
